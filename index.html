@@ -218,6 +218,23 @@ a.title{display:block;text-decoration:none}
 .drive{margin-top:22px}
 .why.drive-tag{background:var(--joy-orange-soft)}
 .why.friend{background:var(--joy-green-soft)}
+.why.invite{background:#EEF1F6}
+.why.invite.in{background:var(--joy-green-soft);font-weight:600}
+.why.invite.maybe{background:#FFF1C9}
+.why.invite.no{background:#F3ECE6;color:var(--joy-ink-2)}
+/* Invite page (beta) */
+.inv-page{display:grid;gap:16px;max-width:760px;margin:8px auto 0}
+.inv-from{font:700 clamp(24px,3.4vw,34px)/1.15 var(--font-display);letter-spacing:-.02em;margin:6px 0 0;text-wrap:balance}
+.inv-q{background:#fff;border:1px solid var(--joy-border);border-radius:var(--r-lg);padding:18px;display:grid;gap:12px;justify-items:center;text-align:center;box-shadow:var(--shadow-soft)}
+.inv-ask{margin:0;font:700 20px var(--font-display)}
+.inv-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.inv-btn{min-height:48px;min-width:120px;padding:10px 18px;border-radius:999px;border:1.5px solid var(--joy-border-2);background:#fff;color:var(--joy-ink);font:600 16px var(--font-body);cursor:pointer}
+.inv-btn:hover{border-color:var(--joy-ink)}
+.inv-btn.on{background:var(--joy-ink);border-color:var(--joy-ink);color:#fff}
+.inv-sub,.inv-done{margin:0;color:var(--joy-ink-2);font-size:14px}
+.inv-plain .body{padding:16px}
+input.myname{border:1px solid var(--joy-border-2);border-radius:10px;padding:9px 12px;font:15px var(--font-body);width:100%;max-width:260px;box-sizing:border-box}
+label.lbl input.myname{margin-left:8px;width:auto}
 .who{display:flex;gap:8px;flex-wrap:wrap}
 .who button{border:1.5px solid var(--joy-border-2);background:#fff;border-radius:999px;padding:6px 12px;font-weight:600;font-size:14px;cursor:pointer}
 .who button[aria-pressed="true"]{background:var(--joy-ink);border-color:var(--joy-ink);color:#fff}
@@ -517,6 +534,16 @@ let recentCities = store.get("recent", []);
 let friends = store.get("friends", []);
 // Each friend's phone or email, kept only in this browser (never synced): {name: {phone} | {email}}.
 let contacts = store.get("contacts", {});
+/* Invites (beta only). Sending an event to a friend makes an invite with a personal link; the friend answers
+   I'm in / Maybe / Not for me, with no account. An invite holds only first names and the event, never anyone's
+   private browser id. invitesSent: [{id, to, e, t}] newest first; replies: {inviteId: {reply, at}};
+   pendingInv: invites not saved yet (retried on the next visit); myReplies: invites this browser answered. */
+const INVITES = BETA;
+let invitesSent = store.get("invSent", []);
+let replies = store.get("invReplies", {});
+let pendingInv = store.get("invPending", {});
+let myReplies = store.get("myReplies", {});
+let myName = store.get("myName", "");
 let variant = "C"; store.set("variant", variant);
 let sub = store.get("sub", null);            // {email, city, at}
 const saved = { city: store.get("city", null), when: store.get("when", null), dist: store.get("dist", null) };
@@ -673,6 +700,7 @@ function pool(when){ const r = range(when||ui.when); return EVENTS.filter(e=>!is
 const qEnc = q => String(q||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
 function token(over={}){
   const s = {...ui, ...over}, parts = [];
+  if (s.view==="invite") return "i-"+s.invite;
   if (s.view==="event") parts.push("e-"+s.event);
   else if (s.view==="venue") parts.push("v-"+s.venue);
   else if (s.view==="browse") parts.push("b");
@@ -699,7 +727,9 @@ function parseHash(h){
     else if (part.startsWith("x-")) out.site=part.slice(2).replace(/[^a-z0-9]/g,"") || null;
     else if (part.startsWith("s-")) out.src=part.slice(2);
     else if (part.startsWith("a-")) out.act=part.slice(2);
+    else if (part.startsWith("i-")) out.invite=part.slice(2).replace(/[^a-f0-9]/g,"");
   }
+  if (out.invite) out.view = "invite";
   return out;
 }
 /* Keep the page steady while someone is on it: bookmarking (or opening) an event changes what GetJoy
@@ -722,7 +752,7 @@ function go(over, {replace=false}={}){
 function applyHash(){
   const h = parseHash(location.hash);
   ui.view = h.view; ui.node = NODES.has(h.node) || !CAT ? h.node : "";
-  ui.event = h.event; ui.src = h.src; ui.venue = h.venue; ui.q = h.q; ui.site = h.site;
+  ui.event = h.event; ui.src = h.src; ui.venue = h.venue; ui.q = h.q; ui.site = h.site; ui.invite = h.invite || null;
   // A link's city/date applies to this view only; it doesn't replace saved defaults.
   ui.city = h.city || ui.city || saved.city || "palo-alto";
   ui.when = h.when || ui.when || saved.when || defaultWhen();
@@ -780,7 +810,7 @@ function cardHTML(e, rec){
   const btnText = e.movie ? "Showtimes" : e.free ? "Free" : sold ? "Sold out" : e.priceMin > 0 ? `From $${Math.round(e.priceMin)}` : "See price";
   const top = e.paths[0].split("/")[0], col = CATC[top] || "#FF5A1F", topNode = NODES.get(top);
   const today = dayOf(new Date()), status = sold ? ["Sold out","sold"] : almost ? ["Almost sold out",""] : e._sd===today ? ["Today",""] : e._sd===today+1 ? ["Tomorrow",""] : null;
-  const also = e.sources.slice(1), fit = friendFit(e);
+  const also = e.sources.slice(1), fit = friendFit(e), invTags = inviteTags(e);
   return `<article class="card" data-id="${esc(e.id)}" style="--c:${col}">
     ${onNow && e.movie ? `<div class="dt now" aria-hidden="true"><span class="m">Out</span><span class="d word">Now</span><span class="t">Playing</span></div>`
       : onNow ? `<div class="dt now" aria-hidden="true"><span class="m">Thru ${fmt(e._e,{month:"short"})}</span><span class="d">${fmt(e._e,{day:"numeric"})}</span><span class="t">On now</span></div>`
@@ -794,7 +824,7 @@ function cardHTML(e, rec){
       <h3 style="margin:0"><a class="title" data-act="titlelink" href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a></h3>
       ${e.description ? `<p class="desc"${open?' style="-webkit-line-clamp:unset"':""}>${esc(e.description)}</p>` : ""}
       <div class="meta">${e.movie ? `<span class="pin">${ICON.pin}<span>In theaters near you</span></span>` : `<span class="pin">${ICON.pin}<button class="venue-link" data-venue="${esc(slug(e.venue))}">${esc(e.venue)}</button></span><span class="dot"></span><span>${esc(dist)}</span>`}${run?`<span class="dot"></span><span>${run}</span>`:""}</div>
-      ${(rec || fit) ? `<div class="tags">${rec&&rec.far?`<span class="why drive-tag">🚗 Worth the drive · ${Math.round(rec.far)} mi</span>`:""}${rec?`<span class="why${rec.explore?" new":""}">${esc(rec.why)}</span>`:""}${fit?`<span class="why friend">👥 Good one for ${esc(fit.join(" & "))}</span>`:""}</div>` : ""}
+      ${(rec || fit || invTags) ? `<div class="tags">${invTags}${rec&&rec.far?`<span class="why drive-tag">🚗 Worth the drive · ${Math.round(rec.far)} mi</span>`:""}${rec?`<span class="why${rec.explore?" new":""}">${esc(rec.why)}</span>`:""}${fit?`<span class="why friend">👥 Good one for ${esc(fit.join(" & "))}</span>`:""}</div>` : ""}
       ${open ? `<div class="more-info">${e.address?`<span class="src">${esc(e.address)}</span>`:""}${also.length?`<span class="src">Also listed on ${also.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener" data-act="ticket">${esc(s.site)}</a>`).join(", ")}</span>`:""}</div>` : ""}
     </div>
     <div class="side">
@@ -808,15 +838,18 @@ function cardHTML(e, rec){
    least 0.6, the same bar as "Worth the drive"). Skips friends you already sent this event. Up to two names. */
 function friendFit(e){
   if (!friends.length) return null;
-  const best = new Map(), sentThis = new Set();
+  // A friend's own answers count too (beta invites): "I'm in" or "Maybe" to a similar event counts like a send;
+  // "Not for me" to a very similar event (similarity 0.7+, at least as close as the best match) rules them out.
+  const best = new Map(), no = new Map(), sentThis = new Set();
   for (const x of log){
     if (x.a!=="forward" || !x.fr || !friends.includes(x.fr)) continue;
     if (x.e===e.id){ sentThis.add(x.fr); continue; }
     if (!x.f) continue;
-    const cs = contentSim(e, {...x.f, id:x.e});
+    const cs = contentSim(e, {...x.f, id:x.e}), r = x.inv && replies[x.inv] && replies[x.inv].reply;
+    if (r==="no"){ if (cs > (no.get(x.fr)||0)) no.set(x.fr, cs); continue; }
     if (cs >= 0.6 && cs > (best.get(x.fr)||0)) best.set(x.fr, cs);
   }
-  const names = [...best.entries()].filter(([n])=>!sentThis.has(n)).sort((a,b)=>b[1]-a[1]).map(([n])=>n).slice(0,2);
+  const names = [...best.entries()].filter(([n,cs])=>!sentThis.has(n) && !((no.get(n)||0) >= Math.max(0.7, cs))).sort((a,b)=>b[1]-a[1]).map(([n])=>n).slice(0,2);
   return names.length ? names : null;
 }
 function crumbsHTML(){
@@ -1257,6 +1290,60 @@ function renderEvent(){
     <div class="actions" style="margin-top:14px"><button class="btn" data-go="browse">Browse more events</button><button class="btn" data-go="for-you">Your recommendations</button></div>`;
 }
 let stats = null;
+/* ============ Invite page (beta): a friend answers I'm in / Maybe / Not for me ============ */
+let invView = {id:null, state:"", data:null};
+function loadInvite(id){
+  if (invView.id===id && invView.state) return;
+  invView = {id, state:"loading", data:null};
+  (async () => {
+    try { if (!db) throw new Error("offline"); const s = await db.doc("invites/"+id).get();
+      invView = s.exists ? {id, state:"ok", data:s.data()} : {id, state:"missing", data:null};
+    } catch(e){ invView = {id, state:"error", data:null}; }
+    if (ui.view==="invite" && ui.invite===id) render();
+  })();
+}
+function renderInvite(){
+  const id = ui.invite;
+  if (!INVITES || !id) return `<div class="empty"><strong>This invite isn't available.</strong><button class="btn primary" data-go-home>See what's on near you</button></div>`;
+  if (!db) return `<div class="empty"><strong>Opening your invite…</strong></div>`;
+  loadInvite(id);
+  if (invView.state==="loading") return `<div class="empty"><strong>Opening your invite…</strong></div>`;
+  if (invView.state!=="ok") return `<div class="empty"><strong>${invView.state==="error" ? "Couldn't open this invite right now." : "This invite isn't available."}</strong>${invView.state==="error" ? "Check your connection and try again." : "The link may have been cut off."}<button class="btn primary" data-go-home>See what's on near you</button></div>`;
+  const d = invView.data, from = d.from || "A friend", e = BYID.get(d.e), mine = myReplies[id] || null;
+  const over = e ? isOver(e) : (d.ev && d.ev.start && new Date(d.ev.start) < new Date(Date.now()-864e5));
+  const ev = d.ev || {};
+  const card = e ? cardHTML(e) : `<article class="card inv-plain"><div class="body"><h3 style="margin:0">${ev.url ? `<a class="title" href="${esc(ev.url)}" target="_blank" rel="noopener">${esc(ev.title||"An event")}</a>` : esc(ev.title||"An event")}</h3>
+      <div class="meta"><span>${ev.start ? esc(fmt(new Date(ev.start),{weekday:"short",month:"short",day:"numeric"})+(ev.timeKnown?", "+fmt(new Date(ev.start),{hour:"numeric",minute:"2-digit"}):"")) : ""}</span>${ev.venue?`<span class="dot"></span><span>${esc(ev.movie?"In theaters":ev.venue+(ev.city?", "+ev.city:""))}</span>`:""}</div></div></article>`;
+  const who = d.from ? esc(d.from) : "Your friend";
+  const said = {in:"you're in", maybe:"you're a maybe", no:"it's not for you"}[mine];
+  return `<div class="inv-page">
+    <h1 class="inv-from">${esc(from)} thinks you'd like this</h1>
+    ${card}
+    ${over ? `<p class="inv-done">This one has already happened.</p>` : `<div class="inv-q"><p class="inv-ask">${mine ? "Your answer" : "Want to go?"}</p>
+      <div class="inv-btns" role="group" aria-label="Your answer">
+        <button class="inv-btn${mine==="in"?" on":""}" data-reply="in" aria-pressed="${mine==="in"}">🙌 I'm in</button>
+        <button class="inv-btn${mine==="maybe"?" on":""}" data-reply="maybe" aria-pressed="${mine==="maybe"}">🤔 Maybe</button>
+        <button class="inv-btn${mine==="no"?" on":""}" data-reply="no" aria-pressed="${mine==="no"}">Not for me</button>
+      </div>
+      ${mine ? `<p class="inv-done">${who} will see ${said}. You can change your answer anytime.</p>` : `<p class="inv-sub">${who} will see your answer. No account needed.</p>`}</div>`}
+    ${mine || over ? `<div class="panel"><h2>Find more fun things to do</h2><p class="sub">GetJoy shows the best things happening near you and learns what you like, so you and your friends can find things to do together.</p><div class="actions"><button class="btn primary" data-go-home>See what's on near you</button></div></div>` : ""}
+  </div>`;
+}
+async function sendReply(id, r){
+  if (!id || !["in","maybe","no"].includes(r) || invView.id!==id || invView.state!=="ok") return;
+  const prev = myReplies[id];
+  if (prev===r) return;
+  myReplies = {...myReplies, [id]: r}; store.set("myReplies", myReplies); render();
+  try { await db.doc("invites/"+id).update({reply:r, repliedAt:new Date().toISOString()}); }
+  catch(err){ const m = {...myReplies}; if (prev) m[id] = prev; else delete m[id]; myReplies = m; store.set("myReplies", myReplies);
+    toast("Couldn't save your answer. Try again in a moment."); render(); return; }
+  // The friend's answer also teaches their own GetJoy: I'm in = a bookmark, Maybe = a look, Not for me = Not for me.
+  const e = BYID.get(invView.data.e);
+  if (e){ if (r==="in"){ if (!bookmarks.includes(e.id)){ bookmarks.push(e.id); store.set("bookmarks", bookmarks); } record("bookmark", e, {s:"invite"}); }
+    else if (r==="maybe") record("open", e, {s:"invite"}); else record("nope", e, {s:"invite"}); }
+  toast(r==="in" ? "You're in! It's saved in your Bookmarks." : r==="maybe" ? "Got it: maybe." : "Got it.");
+  render();
+}
 function renderAccount(){
   let html = `<div class="hero"><h1>Email & privacy</h1></div>`;
   if (sub){
@@ -1270,7 +1357,10 @@ function renderAccount(){
   } else {
     html += `<div class="panel"><h2>Weekly email</h2><p>You're not signed up. Open <button class="btn" data-go="for-you">Recommended for You</button> to get your picks by email.</p></div>`;
   }
-  html += `<div class="panel"><h2>Your friends</h2><p class="sub">Friends you've sent events to. Their phone numbers and emails stay in this browser; GetJoy uses the names to suggest events each friend would like.</p>${friends.length ? `<ul class="friendlist">${friends.map(n=>`<li>${esc(n)}${contacts[n] ? ` <small>${esc(contactLabel(contacts[n]))}</small>` : ""}<button data-unfriend="${esc(n)}" aria-label="Remove ${esc(n)}">✕</button></li>`).join("")}</ul>` : `<p class="sub">None yet. Tap Send to a friend on any event to add one.</p>`}</div>`;
+  const fstats = n => { if (!INVITES) return ""; const mine = invitesSent.filter(x=>x.to===n); if (!mine.length) return "";
+    const c = {in:0, maybe:0, no:0}; mine.forEach(x=>{ const r = replies[x.id] && replies[x.id].reply; if (r) c[r]++; });
+    return ` <small>${mine.length} sent${c.in?` · ${c.in} in`:""}${c.maybe?` · ${c.maybe} maybe`:""}${c.no?` · ${c.no} passed`:""}</small>`; };
+  html += `<div class="panel"><h2>Your friends</h2><p class="sub">Friends you've sent events to. Their phone numbers and emails stay in this browser; GetJoy uses the names${INVITES?" and their answers":""} to suggest events each friend would like.</p>${INVITES ? `<label class="lbl">Your name on invites <input id="myNameAcct" class="myname" maxlength="30" value="${esc(myName)}" placeholder="Your first name"></label>` : ""}${friends.length ? `<ul class="friendlist">${friends.map(n=>`<li>${esc(n)}${contacts[n] ? ` <small>${esc(contactLabel(contacts[n]))}</small>` : ""}${fstats(n)}<button data-unfriend="${esc(n)}" aria-label="Remove ${esc(n)}">✕</button></li>`).join("")}</ul>` : `<p class="sub">None yet. Tap Send to a friend on any event to add one.</p>`}</div>`;
   html += `<div class="panel"><h2>Reset preferences</h2><p class="sub">Clears your saved city and dates, recent cities, bookmarks, and everything GetJoy has learned in this browser.</p><div class="actions"><button class="btn" id="resetBtn">Reset preferences</button></div></div>`;
   if (stats) html += statsHTML();
   return html;
@@ -1334,7 +1424,7 @@ function render(){
   $("#dateVal").textContent = whenLabel(ui.when);
   $("#distVal").textContent = distShort(ui.dist);
   $("#sortSel").hidden = ui.view!=="browse"; $("#sortSel").value = ui.sort;
-  $("#ctxbar").hidden = ui.view==="account" || ui.view==="event" || ui.view==="saved" || ui.view==="venue";
+  $("#ctxbar").hidden = ui.view==="account" || ui.view==="event" || ui.view==="saved" || ui.view==="venue" || ui.view==="invite";
   const qi = $("#q"); if (qi && document.activeElement!==qi) qi.value = ui.q||"";
   // The tagline lives in the header now, so there's no big headline. A tab is highlighted only when the dates match it
   // exactly (All = "Coming up"); any other date choice from the Date filter leaves none highlighted.
@@ -1342,7 +1432,7 @@ function render(){
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-current", ui.view==="browse" && t.dataset.tab===ui.when ? "page" : "false"));
   if (!CAT){ $("#view").innerHTML = `<div class="empty"><strong>Finding fun near you…</strong>Loading this week's events.</div>`; return; }
   const v = ui.view;
-  $("#view").innerHTML = v==="for-you" ? renderForYou() : v==="saved" ? renderSaved() : v==="event" ? renderEvent() : v==="account" ? renderAccount() : v==="venue" ? renderVenue() : renderBrowse();
+  $("#view").innerHTML = v==="for-you" ? renderForYou() : v==="saved" ? renderSaved() : v==="event" ? renderEvent() : v==="account" ? renderAccount() : v==="venue" ? renderVenue() : v==="invite" ? renderInvite() : renderBrowse();
   renderSide(); wireChips(); watchCards(); checkTip();
   prefetch();
 }
@@ -1392,10 +1482,55 @@ function setCity(s){
 function setWhen(w){ if (w==="today"||w==="this-weekend"||w==="coming-up") useBump("date:"+w); ui.when = w; saved.when = w; store.set("when", w); closePops(); go({}); }
 
 /* ============ Sharing ============ */
-function shareText(e, who){
+function shareText(e, who, inv){
   const when = fmt(e._s,{weekday:"short",month:"short",day:"numeric"}) + (e.timeKnown ? ", "+fmt(e._s,{hour:"numeric",minute:"2-digit"}) : "");
-  if (e.movie) return `${who ? `Hey ${who}, want` : "Want"} to go? ${e.title}, ${e._sd > dayOf(new Date()) ? "opens "+when : "now"} in theaters. ${e.url}`;
-  return `${who ? `Hey ${who}, want` : "Want"} to go? ${e.title}, ${when} at ${e.venue} (${e.city}). ${e.url}`;
+  // With an invite (beta), the link is the friend's personal reply page instead of the seller's page.
+  const tail = inv ? `Tap to tell me if you're in: ${ART_URL}#i-${inv}` : e.url;
+  if (e.movie) return `${who ? `Hey ${who}, want` : "Want"} to go? ${e.title}, ${e._sd > dayOf(new Date()) ? "opens "+when : "now"} in theaters. ${tail}`;
+  return `${who ? `Hey ${who}, want` : "Want"} to go? ${e.title}, ${when} at ${e.venue} (${e.city}). ${tail}`;
+}
+function newInviteId(){ const b = crypto.getRandomValues(new Uint8Array(16)); return [...b].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+// Save the invite the message links to. It's written in the background (and retried on the next visit) so the
+// Messages or mail app still opens right away from the tap.
+function commitInvite(id, e, to){
+  if (!INVITES || !id || invitesSent.some(x=>x.id===id)) return;
+  const data = {v:1, from: myName || null, to: to || null, e: e.id, at: new Date().toISOString(), reply: null,
+    ev: {title:e.title, start:e.start, timeKnown:!!e.timeKnown, venue:e.venue||"", city:e.city||"", url:e.url||"", movie:!!e.movie}};
+  invitesSent = [{id, to: to || null, e: e.id, t: Date.now()}, ...invitesSent].slice(0,200); store.set("invSent", invitesSent);
+  pendingInv = {...pendingInv, [id]: data}; store.set("invPending", pendingInv);
+  flushInvites(); scheduleSync();
+}
+async function flushInvites(){
+  if (!db) return;
+  for (const [id, data] of Object.entries(pendingInv)){
+    try { await db.doc("invites/"+id).set(data); }
+    catch(err){ if (!/exists/.test(String(err && err.message))) continue; }   // "exists": it was saved earlier
+    const p = {...pendingInv}; delete p[id]; pendingInv = p; store.set("invPending", pendingInv);
+  }
+}
+/* The sender's side: check sent invites (last 60 days) for replies, show a toast for a new one. */
+async function pollReplies(){
+  if (!INVITES || !db || !invitesSent.length || document.hidden) return;
+  const cutoff = Date.now() - 60*864e5, fresh = [];
+  await Promise.all(invitesSent.filter(x=>x.t>cutoff && !pendingInv[x.id]).slice(0,60).map(async x => {
+    try { const s = await db.doc("invites/"+x.id).get(); if (!s.exists) return; const d = s.data();
+      if (d.reply && (!replies[x.id] || replies[x.id].reply !== d.reply)){ fresh.push({...x, reply:d.reply}); replies = {...replies, [x.id]: {reply:d.reply, at:d.repliedAt||null}}; }
+    } catch(e){} }));
+  if (!fresh.length) return;
+  store.set("invReplies", replies); scheduleSync();
+  const f = fresh.sort((a,b)=>b.t-a.t)[0], ev = BYID.get(f.e), who = f.to || "Your friend", what = ev ? ev.title : "your invite";
+  toast(f.reply==="in" ? `🙌 ${who}'s in for ${what}!` : f.reply==="maybe" ? `${who} said maybe to ${what}` : `${who} passed on ${what}`);
+  render();
+}
+const REPLY_WORD = {in:"'s in", maybe:": maybe", no:" passed"};
+// Tags for a card: who you invited to this event and what they said ("🙌 Mike's in", "Sent to Ana").
+function inviteTags(e){
+  if (!INVITES) return "";
+  const seen = new Set(), out = [];
+  for (const x of invitesSent){ if (x.e!==e.id) continue; const who = x.to || "a friend"; if (seen.has(who)) continue; seen.add(who);
+    const r = replies[x.id] && replies[x.id].reply;
+    out.push(r ? `<span class="why invite ${r}">${r==="in"?"🙌 ":r==="maybe"?"🤔 ":""}${esc(x.to||"Your friend")}${REPLY_WORD[r]}</span>` : `<span class="why invite">Sent to ${esc(who)}</span>`); }
+  return out.slice(0,3).join("");
 }
 /* Contacts: a friend has a phone or an email (whichever was entered). Tapping their name opens your own
    Messages or mail app with the message filled in, so it comes from you. Windows can't open texts from a
@@ -1449,7 +1584,9 @@ function shareSheet(e, src){
   const s = document.createElement("div"); s.className = "sheet"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true");
   const fit = friendFit(e) || [];
   let edited = false, adding = null;   // adding: null, or the name being given a phone/email ("" for a new friend)
+  const invId = INVITES ? newInviteId() : null;   // the personal reply link in this message (saved only when it's sent)
   s.innerHTML = `<div class="box"><h3>Send to a friend</h3>
+    ${INVITES && !myName ? `<p class="lbl">Your first name <small>(so your friend knows it's from you)</small></p><input id="myNameIn" class="myname" maxlength="30" autocomplete="given-name" placeholder="Your first name">` : ""}
     <p class="lbl">${friends.length ? "Tap a friend to send it" : "Who's it for?"}</p>
     <div class="who" id="whoChips"></div>
     <form class="whoform" id="whoForm" hidden>
@@ -1461,10 +1598,11 @@ function shareSheet(e, src){
     <p class="lbl">Message <small>(you can edit it)</small></p>
     <textarea id="shareText"></textarea>
     <div class="actions"><button class="btn" id="shareCopy">Copy message</button><button class="btn" id="shareClose">Close</button></div>
-    <p class="fine">Phone numbers and emails stay in this browser. GetJoy never contacts your friends.</p></div>`;
+    <p class="fine">${INVITES ? "Your friend can tap the link to say I'm in, Maybe or Not for me, and you'll see their answer here. " : ""}Phone numbers and emails stay in this browser. GetJoy never contacts your friends.</p></div>`;
   document.body.appendChild(s);
   const ta = s.querySelector("#shareText"), form = s.querySelector("#whoForm");
-  ta.value = shareText(e, null);
+  ta.value = shareText(e, null, invId);
+  const keepName = () => { const n = s.querySelector("#myNameIn"); if (n && n.value.trim()){ myName = n.value.trim().replace(/\s+/g," ").slice(0,30); store.set("myName", myName); } };
   ta.addEventListener("input", ()=>{ edited = true; });
   const drawChips = () => {
     const names = [...new Set([...fit, ...friends])].slice(0,8);
@@ -1479,8 +1617,9 @@ function shareSheet(e, src){
     s.querySelector("#whoSave").textContent = name ? `Save and send to ${name}` : "Save and send";
     (name ? ct : nm).focus();
   };
-  const msgFor = name => edited ? ta.value : shareText(e, name);
+  const msgFor = name => edited ? ta.value : shareText(e, name, invId);
   const send = name => {
+    keepName(); commitInvite(invId, e, name);
     const c = contacts[name], msg = msgFor(name);
     let how = "copy";
     if (c && c.email){ how = "email";
@@ -1491,7 +1630,7 @@ function shareSheet(e, src){
       toast(`Opening Messages for ${name}…`); }
     else { navigator.clipboard?.writeText(msg).then(()=>toast(c ? `Copied. Paste it in a text to ${name} at ${contactLabel(c)}.` : "Copied. Paste it to a friend."), ()=>{ ta.focus(); ta.select(); toast("Selected. Press copy on your keyboard."); }); }
     setFriend(name);
-    record("forward", e, {...(src?{s:src}:{}), fr:name, ch:how}); close(); render();
+    record("forward", e, {...(src?{s:src}:{}), fr:name, ch:how, ...(invId?{inv:invId}:{})}); close(); render();
   };
   drawChips();
   s.querySelector("#whoChips").addEventListener("click", ev => {
@@ -1511,9 +1650,10 @@ function shareSheet(e, src){
   s.addEventListener("click", ev => { if (ev.target===s) close(); });
   s.querySelector("#shareClose").onclick = close;
   s.querySelector("#shareCopy").onclick = async () => {
+    keepName(); commitInvite(invId, e, null);
     try { await navigator.clipboard.writeText(ta.value); toast("Copied. Paste it to a friend."); }
     catch(err){ ta.focus(); ta.select(); toast("Selected. Press copy on your keyboard."); }
-    record("forward", e, {...(src?{s:src}:{}), ch:"copy"}); close(); render();
+    record("forward", e, {...(src?{s:src}:{}), ch:"copy", ...(invId?{inv:invId}:{})}); close(); render();
   };
 }
 async function copyPageLink(){
@@ -1527,10 +1667,13 @@ async function copyPageLink(){
 const markTall = img => { if (img.naturalWidth && img.naturalHeight > img.naturalWidth*0.8) img.classList.add("tall"); };
 document.addEventListener("load", ev => { if (ev.target.tagName==="IMG") markTall(ev.target); }, true);
 new MutationObserver(() => document.querySelectorAll(".ph img:not(.tall), .chip .th img:not(.tall)").forEach(i=>{ if (i.complete) markTall(i); })).observe(document.body, {childList:true, subtree:true});
-document.addEventListener("change", ev => { if (ev.target.id==="sortSel"){ ui.sort = ev.target.value; render(); } });
+document.addEventListener("change", ev => { if (ev.target.id==="sortSel"){ ui.sort = ev.target.value; render(); }
+  if (ev.target.id==="myNameAcct"){ myName = ev.target.value.trim().replace(/\s+/g," ").slice(0,30); store.set("myName", myName); toast(myName ? "Saved" : "Name removed"); } });
 document.addEventListener("click", ev => {
   const t = ev.target;
   if (!t.closest(".ctx")) closePops();
+  const rb = t.closest("[data-reply]"); if (rb){ sendReply(ui.invite, rb.dataset.reply); return; }
+  if (t.closest("[data-go-home]")){ go({view:"browse", node:"", q:"", site:null, invite:null}); return; }
   const goBtn = t.closest("[data-go]"); if (goBtn){ const v = goBtn.dataset.go; go({view:v, node: v==="browse"?ui.node:ui.node}); return; }
   // The logo is "start over": no category, search or site, and dates back to All (Coming up). City and distance stay,
   // since they're where the visitor is, not a browsing filter.
@@ -1630,6 +1773,7 @@ function resetPrefs(btn){
   if (!btn.dataset.confirm){ btn.dataset.confirm = "1"; const old = btn.textContent; btn.textContent = "Tap again to reset everything"; setTimeout(()=>{ if (btn.isConnected){ btn.textContent = old; delete btn.dataset.confirm; } }, 4000); return; }
   const keepVariant = variant, keepSub = sub;
   store.clear(); log = []; bookmarks = []; ticketed = []; hidden = []; recentCities = []; friends = []; contacts = {};
+  invitesSent = []; replies = {}; pendingInv = {}; myReplies = {}; myName = "";
   store.set("variant", keepVariant); if (keepSub) store.set("sub", keepSub);
   saved.city = null; saved.when = null; ui.city = "palo-alto"; ui.when = defaultWhen(); ui.open.clear();
   scheduleSync(); toast("Preferences reset"); go({view:"browse", node:""});
@@ -1644,7 +1788,8 @@ let db = null, uid = null, user = null, syncT = null;
    - The visitor's id is a long random code kept in this browser. No account, so everyone starts fresh. */
 const betaApi = (() => {
   const rpc = async (fn, args) => { const r = await fetch(SUPA + "/rest/v1/rpc/" + fn, {method:"POST", headers:{apikey:SUPA_KEY, Authorization:"Bearer "+SUPA_KEY, "Content-Type":"application/json"}, body:JSON.stringify(args)});
-    if (!r.ok) throw new Error(fn + " " + r.status); const t = await r.text(); return t ? JSON.parse(t) : null; };
+    if (!r.ok){ let m = ""; try { m = await r.text(); } catch(e){} throw new Error(fn + " " + r.status + " " + m.slice(0,200)); }
+    const t = await r.text(); return t ? JSON.parse(t) : null; };
   const snap = d => ({exists: d != null, data: () => d});
   const doc = path => { const i = path.indexOf("/"), coll = path.slice(0,i), id = path.slice(i+1);
     if (coll === "catalog") return {
@@ -1663,7 +1808,7 @@ const betaApi = (() => {
     : what === "user" ? {id: async () => myId(), isOwner: async () => false} : null };
 })();
 const host = BETA ? betaApi : (typeof claude !== "undefined" ? claude : {use: async () => null});
-function profilePayload(){ return {log:log.slice(-400), bookmarks, ticketed, hidden, friends, updatedAt:new Date().toISOString()}; }
+function profilePayload(){ return {log:log.slice(-400), bookmarks, ticketed, hidden, friends, ...(INVITES ? {invites: invitesSent.slice(0,60)} : {}), updatedAt:new Date().toISOString()}; }
 async function subscribe(email){
   // Tester mode: show the signup working, but save it only in this tab and send nothing.
   if (TEST){ sub = {email, city:ui.city, cityName:cityName(), dist:ui.dist, active:true, at:new Date().toISOString()}; store.set("sub", sub); return true; }
@@ -1683,6 +1828,7 @@ async function deleteAccount(btn){
   if (!btn.dataset.confirm){ btn.dataset.confirm="1"; btn.textContent = "Tap again to delete everything"; return; }
   if (db && uid){ try { await db.doc("subs/"+uid).delete(); await db.doc("views/"+uid).delete(); } catch(e){ toast("Couldn't delete right now. Try again."); return; } }
   sub = null; store.clear(); crowd = {day:"", seen:[], ev:{}}; friends = []; contacts = {}; log=[]; bookmarks=[]; ticketed=[]; hidden=[]; recentCities=[];
+  invitesSent = []; replies = {}; pendingInv = {}; myReplies = {}; myName = "";
   toast("Your account and data are deleted"); go({view:"browse", node:""});
 }
 function scheduleSync(){ if (!sub || !db || !uid) return; clearTimeout(syncT); syncT = setTimeout(async ()=>{ try { await db.doc("subs/"+uid).update(profilePayload()); } catch(e){} }, 3000); }
@@ -1767,6 +1913,8 @@ setTimeout(()=>{ backupOK = true; useBackup(); }, 3000);
   if (TEST) uid = null; // tester mode never touches anyone's subscription or view counts
   if (BETA && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) uid = null; // local test copies don't write to the real beta records
   logVisit();
+  if (db && INVITES){ flushInvites(); setTimeout(pollReplies, 2500); setInterval(pollReplies, 90*1000);
+    document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) pollReplies(); }); }
   if (db){
     // The catalog is split across documents: catalog/current holds the cities, categories and the
     // list of part names; each catalog/<part> holds a slice of the events. Show it once every part is in.
