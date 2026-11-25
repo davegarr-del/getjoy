@@ -295,6 +295,21 @@ label.lbl input.myname{margin-left:8px;width:auto}
 .foot button{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font-size:13px}
 .sheet{position:fixed;inset:0;z-index:40;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .sheet .box{background:#fff;border-radius:var(--r-lg);padding:20px;width:min(460px,100%);display:grid;gap:12px;box-shadow:var(--shadow-pop)}
+.sheet.fun{align-items:center}
+.sheet.fun .box{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto}
+.sheet.fun h3{font-size:22px;margin:0;font-family:var(--font-display)}
+.sheet.fun .sub{margin:-6px 0 0}
+.fun-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media (max-width:560px){.fun-grid{grid-template-columns:repeat(3,1fr)}}
+.fun-tile{position:relative;display:block;padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;background:#f3f1ee;aspect-ratio:1/1;cursor:pointer;text-align:left}
+.fun-tile b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:30px;font-size:34px}
+.fun-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fun-tile span{position:absolute;left:0;right:0;bottom:0;padding:18px 7px 6px;font-size:12px;line-height:1.2;font-weight:600;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.78));display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.fun-tile i{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:var(--joy-orange);color:#fff;font-style:normal;font-weight:700;display:none;align-items:center;justify-content:center;font-size:14px}
+.fun-tile[aria-pressed="true"]{border-color:var(--joy-orange)}
+.fun-tile[aria-pressed="true"] i{display:flex}
+.fun-tile:focus-visible{outline:3px solid #111;outline-offset:2px}
+.sheet.fun input{font:inherit;padding:10px 12px;border:1px solid var(--joy-border);border-radius:10px;width:100%}
 .sheet h3{margin:0;font:700 22px var(--font-display)}
 #fbBtn{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:30;border:0;border-radius:999px;padding:10px 16px;background:var(--joy-ink);color:#fff;font:600 14px var(--font-body);cursor:pointer;box-shadow:var(--shadow-pop)}
 #fbBtn:hover{filter:brightness(1.25)}
@@ -415,7 +430,13 @@ if (BETA){ const lg = document.querySelector("#home img"); if (lg) lg.src = "log
 const TZ = "America/Los_Angeles";
 const DISTS = [["5","Within 5 miles"],["10","Within 10 miles"],["15","Within 15 miles"],["25","Within 25 miles"],["50","Within 50 miles"],["any","Any distance"]];
 const distShort = d => d==="any" ? "Any" : d+" mi";
-const W = {ticket:10, forward:5, bookmark:4, open:2, chip:1, search:1, nope:-3, unbookmark:-4};
+const W = {ticket:10, forward:5, bookmark:4, open:2, chip:1, search:1, nope:-3, unbookmark:-4, up:4, down:-3, fun:3, funq:3};
+/* "What sounds fun?" answers (fun = a tapped event, funq = a category from what they typed) give new visitors useful picks
+   at once. People are better at doing than predicting, so these count less as real activity builds up: full weight at
+   first, fading to 30% after about 25 real actions. */
+let funMulMemo = {n:-1, v:1};
+function funMul(){ if (funMulMemo.n !== log.length){ const n = log.filter(x=>["ticket","forward","bookmark","open","up","down","nope"].includes(x.a)).length; funMulMemo = {n:log.length, v:Math.max(0.3, 1 - n/25)}; } return funMulMemo.v; }
+const wOf = x => (W[x.a]||0) * ((x.a==="fun" || x.a==="funq") ? funMul() : 1);
 const PAGE = 20;
 // One signup message for everyone (Dave's wording, Nov 17). The old A/B test of two headlines is over; "C" marks
 // signups and visits from this message so the rate can be told apart from the A/B period.
@@ -490,6 +511,7 @@ function setCatalog(c){
   STYLE_W = new Map([...df].map(([t,n])=>[t, Math.log((EVENTS.length+1)/n)]));
   $("#updated").textContent = c.updatedAt ? "Events refreshed "+fmt(new Date(c.updatedAt),{weekday:"short",month:"short",day:"numeric"}) : "";
   render();
+  if (bootEmail){ const raw = bootEmail; bootEmail = null; handleEmail(raw); }
 }
 function prep(e){
   // A new movie (movie:true) is always a featured broad draw, with no set time.
@@ -546,6 +568,9 @@ let contacts = store.get("contacts", {});
    private browser id. invitesSent: [{id, to, e, t}] newest first; replies: {inviteId: {reply, at}};
    pendingInv: invites not saved yet (retried on the next visit); myReplies: invites this browser answered. */
 const INVITES = BETA;
+/* "What sounds fun?": a first-visit step (beta only) where a new visitor taps a few events and types what they're into. */
+const FUN = BETA;
+let funText = store.get("funText", ""), funShown = false;
 let invitesSent = store.get("invSent", []);
 let replies = store.get("invReplies", {});
 let pendingInv = store.get("invPending", {});
@@ -627,7 +652,7 @@ function record(a, e, extra={}){
 /* Crowd signals: per event, how often this person saw its card and what they did with it.
    The daily task adds these up across everyone to learn which events people really go for.
    Only counts are kept: [seen, open, bookmark, ticket, forward, nope]. */
-const CROWD_IX = {open:1, bookmark:2, ticket:3, forward:4, nope:5};
+const CROWD_IX = {open:1, bookmark:2, ticket:3, forward:4, nope:5, up:2, down:5};
 let crowd = store.get("crowd", {day:"", seen:[], ev:{}}), crowdT = null, cardObs = null;
 /* How often this visitor uses the header tabs vs the Date filter for Today / This weekend / All, to decide
    whether the tabs earn their place. Kept as counts on the visit record, merged by taking the larger number. */
@@ -661,8 +686,8 @@ const interactions = () => log.filter(x=>["ticket","forward","bookmark","open"].
 function catScores(){
   const s = new Map(), add = (p,w) => { const parts = p.split("/"); for (let i=1;i<=parts.length;i++){ const k = parts.slice(0,i).join("/"); s.set(k,(s.get(k)||0)+w); } };
   for (const x of log){
-    const w = (W[x.a]||0)*decay(x.t); if (!w) continue;
-    if ((x.a==="chip" || x.a==="search") && x.k) add(x.k, w);
+    const w = wOf(x)*decay(x.t); if (!w) continue;
+    if ((x.a==="chip" || x.a==="search" || x.a==="funq") && x.k) add(x.k, w);
     else if (x.f && x.f.p){ const seen = new Set(); for (const p of x.f.p){ const parts = p.split("/"); for (let i=1;i<=parts.length;i++){ const k = parts.slice(0,i).join("/"); if (!seen.has(k)){ seen.add(k); s.set(k,(s.get(k)||0)+w); } } } }
   }
   return s;
@@ -735,6 +760,7 @@ function parseHash(h){
     else if (part.startsWith("s-")) out.src=part.slice(2);
     else if (part.startsWith("a-")) out.act=part.slice(2);
     else if (part.startsWith("i-")) out.invite=part.slice(2).replace(/[^a-f0-9]/g,"");
+    else if (part.startsWith("u-")) out.mc=part.slice(2).replace(/[^a-f0-9]/g,"").slice(0,32);
   }
   if (out.invite) out.view = "invite";
   return out;
@@ -765,16 +791,36 @@ function applyHash(){
   ui.when = h.when || ui.when || saved.when || defaultWhen();
   ui.dist = h.dist || saved.dist || ui.dist || "15";
   ui.shown = PAGE;
-  if (h.src==="email" && h.event && CAT){ const e = BYID.get(h.event);
-    if (e && !handledEmail.has(location.hash)){ handledEmail.add(location.hash);
-      if (h.act==="bookmark"){ if (!bookmarks.includes(e.id)){ bookmarks.push(e.id); store.set("bookmarks",bookmarks); } record("bookmark",e,{s:"email"}); toast("Bookmarked"); }
+  handleEmail(location.hash);
+  render();
+}
+const handledEmail = new Set();
+/* What an email link asks for (open, 👍, 👎, bookmark...). A link opened in a new tab arrives before the catalog
+   has loaded; it is kept in bootEmail and handled as soon as the catalog is in. */
+let bootEmail = null;
+function handleEmail(raw){
+  const h = parseHash(raw);
+  if (!(h.src==="email" && h.event)) return;
+  if (!CAT){ bootEmail = raw; return; }   // the address is tidied before the catalog arrives, so keep it until then
+  { const e = BYID.get(h.event);
+    if (e && !handledEmail.has(raw)){ handledEmail.add(raw);
+      if (h.mc && h.mc.length >= 24) mailLog(h.mc, e, h.act);
+      if (h.act==="up"){ record("up",e,{s:"email"}); toast("Got it: more like this"); }
+      else if (h.act==="down"){ if (!hidden.includes(e.id)){ hidden.push(e.id); store.set("hidden",hidden); } record("down",e,{s:"email"}); toast("Got it: fewer like this"); }
+      else if (h.act==="bookmark"){ if (!bookmarks.includes(e.id)){ bookmarks.push(e.id); store.set("bookmarks",bookmarks); } record("bookmark",e,{s:"email"}); toast("Bookmarked"); }
       else if (h.act==="forward"){ record("open",e,{s:"email"}); setTimeout(()=>shareSheet(e,"email"),50); }
       else if (h.act==="tickets"){ /* counted when they continue to tickets */ }
       else record("open",e,{s:"email"});
     } }
-  render();
 }
-const handledEmail = new Set();
+/* Beta email links carry the subscriber's private mail code (u-...): a tap on a title is saved as a click, and 👍 / 👎 as a
+   vote, so the picks task can learn from them whichever browser the email was opened in, and Dave can see whether people
+   use them. Saved only by the page itself (not when a mail scanner merely fetches the link), only on the real beta site. */
+function mailLog(mc, e, act){
+  if (!BETA || !db || !(/(^|\.)getjoy\.com$/.test(location.hostname) || /[?&]mailtest\b/.test(location.search))) return;
+  const k = mc+"-"+e.id.slice(0,48), t = new Date().toISOString();
+  try { const p = (act==="up" || act==="down") ? db.doc("votes/v-"+k).set({mc, e:e.id, v:act, t}) : db.doc("clicks/c-"+k).set({mc, e:e.id, t}); if (p && p.catch) p.catch(()=>{}); } catch(err){}
+}
 addEventListener("hashchange", applyHash);
 
 /* ============ Rendering ============ */
@@ -918,13 +964,13 @@ function tasteCtx(){
   const eng = new Map(); let ev = 0, richOk = false;
   for (const x of log){
     const d = decay(x.t);
-    ev += (x.a==="ticket" || x.a==="forward" || x.a==="bookmark" ? 1 : x.a==="open" ? 0.25 : x.a==="unbookmark" ? -1 : 0) * d;
+    ev += (x.a==="ticket" || x.a==="forward" || x.a==="bookmark" || x.a==="up" ? 1 : x.a==="fun" ? funMul() : x.a==="funq" ? 0.5*funMul() : x.a==="open" ? 0.25 : x.a==="unbookmark" ? -1 : 0) * d;
     // Has this visitor ever engaged with a pricey event? If so, a high price alone shouldn't knock
     // another one down for them.
     if ((x.a==="ticket" || x.a==="forward" || x.a==="bookmark") && x.f && x.f.pm!=null && x.f.pm >= PRICE_DISCOUNT_MIN) richOk = true;
     if (!x.f || !x.e) continue;
     const cur = eng.get(x.e) || {w:0, top:null, topW:-1, f:{...x.f, id:x.e, sy:x.f.sy || BYID.get(x.e)?.style}};
-    const w = (W[x.a]||0)*d; cur.w += w; if (w > cur.topW && VERB[x.a]){ cur.top = x.a; cur.topW = w; } eng.set(x.e, cur);
+    const w = wOf(x)*d; cur.w += w; if (w > cur.topW && VERB[x.a]){ cur.top = x.a; cur.topW = w; } eng.set(x.e, cur);
   }
   const likes = [], nopes = [];
   for (const v of eng.values()){ if (v.w > 0) likes.push({f:v.f, m:Math.min(1, v.w/4), top:v.top}); else if (v.w < 0) nopes.push({f:v.f, m:Math.min(1, -v.w/3)}); }
@@ -1139,7 +1185,7 @@ function sim(e, f){
   const attr = (f.pr===e.price?0.35:0) + (f.d&&f.d===e.daypart?0.35:0) + (f.st===e.setting?0.15:0) + (f.k&&e.kids?0.15:0);
   return ps*(0.75+0.25*attr) + (f.v===e.venue?0.06:0);
 }
-const VERB = {ticket:"checked out tickets for", forward:"sent", bookmark:"bookmarked", open:"looked at"};
+const VERB = {ticket:"checked out tickets for", forward:"sent", bookmark:"bookmarked", open:"looked at", up:"gave a 👍 to", fun:"picked"};
 function recommend(extra=[]){
   let base = pool(), widened = false;
   const block = new Set([...ticketed, ...hidden, ...bookmarks, ...extra]);
@@ -1364,6 +1410,7 @@ function renderAccount(){
   } else {
     html += `<div class="panel"><h2>Weekly email</h2><p>You're not signed up. Open <button class="btn" data-go="for-you">Recommended for You</button> to get your picks by email.</p></div>`;
   }
+  if (FUN) html += `<div class="panel"><h2>What sounds fun?</h2><p class="sub">${funText ? `You told us: “${esc(funText)}”. ` : ""}Pick a few events and say what you're into, so your picks fit you better.</p><div class="actions"><button class="btn" id="funAgain">Update what sounds fun</button></div></div>`;
   const fstats = n => { if (!INVITES) return ""; const mine = invitesSent.filter(x=>x.to===n); if (!mine.length) return "";
     const c = {in:0, maybe:0, no:0}; mine.forEach(x=>{ const r = replies[x.id] && replies[x.id].reply; if (r) c[r]++; });
     return ` <small>${mine.length} sent${c.in?` · ${c.in} in`:""}${c.maybe?` · ${c.maybe} maybe`:""}${c.no?` · ${c.no} passed`:""}</small>`; };
@@ -1440,7 +1487,7 @@ function render(){
   if (!CAT){ $("#view").innerHTML = `<div class="empty"><strong>Finding fun near you…</strong>Loading this week's events.</div>`; return; }
   const v = ui.view;
   $("#view").innerHTML = v==="for-you" ? renderForYou() : v==="saved" ? renderSaved() : v==="event" ? renderEvent() : v==="account" ? renderAccount() : v==="venue" ? renderVenue() : v==="invite" ? renderInvite() : renderBrowse();
-  renderSide(); wireChips(); watchCards(); checkTip();
+  renderSide(); wireChips(); watchCards(); checkTip(); maybeFun();
   prefetch();
 }
 function prefetch(){ /* everything is already in memory, so the next level renders instantly */ }
@@ -1600,6 +1647,88 @@ function feedbackSheet(){
 if (BETA){ const fb = document.querySelector("#fbBtn"); fb.hidden = false; fb.addEventListener("click", feedbackSheet); }
 if (BETA) addEventListener("click", ev => { const a = ev.target.closest && ev.target.closest('a[target="_blank"]'); if (a && /^https?:/i.test(a.getAttribute("href")||"")) a.target = "_self"; }, true);
 function openLink(href){ const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }
+/* ============ What sounds fun? ============ */
+// Words someone might type, mapped to a category and (optionally) style tags. Checked in order; each phrase can match several.
+const FUN_WORDS = [
+  [/\bjazz\b/, "music/jazz-blues", ["jazz"]], [/\bblues\b/, "music/jazz-blues", ["blues"]],
+  [/symphon|orchestr|classical/, "music/classical/orchestra", ["classical-orchestra"]], [/chamber|recital|piano/, "music/classical/chamber", ["chamber-music"]],
+  [/opera|choir|choral/, "music/classical/choral-opera", ["opera","choral"]], [/\brock\b|indie|punk|metal/, "music/rock-indie", ["classic-rock","alt-indie"]],
+  [/hip.?hop|\brap\b|\bpop\b|r&b|soul/, "music/pop-hiphop", ["pop","hip-hop","rnb-soul"]], [/latin|salsa|mariachi|world music|reggae/, "music/latin-world", ["latin","world-music"]],
+  [/\bedm\b|electronic|techno|dj\b|danc(e|ing) part/, "music/electronic", ["edm-dance","dance-party"]], [/tribute|cover band/, "music/tribute", ["tribute-band"]],
+  [/folk|country|bluegrass|americana|singer.?songwriter/, "music", ["folk-americana","country","singer-songwriter"]], [/\bmusic\b|concert|live band/, "music", []],
+  [/clean (comedy|comic|stand)/, "comedy/standup", ["stand-up-clean"]], [/edgy|raunchy/, "comedy/standup", ["stand-up-edgy"]],
+  [/comed|stand.?up|funny|laugh|improv/, "comedy", ["stand-up-clean","improv-sketch"]],
+  [/theat(er|re)|musical|broadway|\bplays?\b/, "arts-culture/theater", ["musical","play-drama"]], [/ballet|nutcracker|\bdance\b|dancing/, "arts-culture/dance", ["ballet","contemporary-dance"]],
+  [/\bbooks?\b|author|poetry|reading/, "arts-culture/books", ["author-talk","poetry"]], [/\bfilms?\b|movie|cinema|documentar/, "arts-culture/film", ["classic-film","documentary"]],
+  [/museum|history|\bart\b|gallery|exhibit/, "arts-culture/museums", ["museum-exhibit","gallery-tour","history"]],
+  [/beer|wine|brewer|cocktail|spirits|tasting/, "food-drink/beer-wine-spirits", ["adults-21"]], [/food|eat|restaurant|chef|dinner/, "food-drink", []], [/\btea\b|dessert|bakery|treats/, "food-drink/tea-treats", ["afternoon-tea"]],
+  [/\bhik(e|es|ing)\b|\bwalks?\b|trail|nature|outdoor/, "outdoors/hikes", ["guided-hike","nature-walk"]], [/star|astronom|telescope/, "outdoors/stargazing", ["stargazing"]], [/bird|wildlife|animal/, "outdoors/wildlife", ["animals-birds"]],
+  [/49ers|\bnfl\b/, "sports-events/football/nfl", ["49ers","pro-sports"]], [/stanford (football|game|sports)|college (football|sports)/, "sports-events", ["stanford-athletics","college-sports"]],
+  [/football/, "sports-events/football", []], [/basketball|warriors|valkyries/, "sports-events/basketball", []], [/soccer|earthquakes|bay fc/, "sports-events/soccer", []],
+  [/volleyball/, "sports-events/volleyball", []], [/hockey|sharks/, "sports-events/hockey", ["sharks"]], [/\bsports?\b|\bgames?\b(?! night)/, "sports-events", []],
+  [/\brun(s|ning)?\b|\b5k\b|race|marathon/, "rec-sports/running", ["fun-run"]], [/cycl|bike|biking/, "rec-sports/cycling", ["group-ride"]], [/swim/, "rec-sports/swimming", []],
+  [/trivia|board games?|game night|puzzle/, "hobbies/trivia-games", []], [/cosplay|anime|comic.?con|fandom/, "hobbies/cosplay", []],
+  [/lecture|\btalks?\b|speaker/, "talks-classes/lectures", ["humanities"]], [/science|tech talk/, "talks-classes/science-tech", ["science"]], [/workshop|class|craft|make|diy|pottery|painting/, "talks-classes/workshops", ["art-class","craft-class"]],
+  [/\bai\b|startup|tech/, "business/ai", ["tech-ai"]], [/meditat|yoga|sound bath|mindful|wellness/, "wellness/meditation", ["mindfulness"]],
+  [/kid|child|family|toddler|son\b|daughter/, "family", ["family-friendly","young-kids"]], [/holiday|christmas|hanukkah|halloween|lights/, "family/seasonal", ["holiday-christmas","holiday-lights"]],
+  [/farmers.?market/, "markets/farmers", ["farmers-market"]], [/market|fair|craft fair|flea|vintage/, "markets", ["craft-fair","vintage-sale"]],
+  [/volunteer|give back|cleanup/, "civic/volunteer", ["volunteer-outdoors"]], [/church|faith|spiritual/, "faith", []]
+];
+function funMatches(text){
+  const t = " "+String(text||"").toLowerCase()+" ", out = [], seen = new Set();
+  for (const [re, path, sy] of FUN_WORDS){ if (!re.test(t) || !NODES.has(path) || seen.has(path)) continue; seen.add(path); out.push({path, sy}); if (out.length >= 8) break; }
+  return out;
+}
+// A dozen real upcoming events with photos, one per subcategory and at most two per big category, from the better-liked ones.
+function funTiles(){
+  const r = range("coming-up"), list = EVENTS.filter(e=>!isOver(e) && inRange(e,r) && inCity(e) && e.image && !e.movie && (e.appeal||2) >= 2 && !["business","faith"].includes(e.paths[0].split("/")[0]));
+  const bySub = new Map(); for (const e of list){ const k = e.paths[0]; (bySub.get(k) || bySub.set(k, []).get(k)).push(e); }
+  const subs = [...bySub.entries()].map(([k, evs])=>{ evs.sort((a,b)=>(b.pop||0)-(a.pop||0)); const top = evs.slice(0,4); return {k, top:k.split("/")[0], e:top[Math.floor(Math.random()*top.length)], w:(top[0].pop||0) + Math.random()*0.8}; })
+    .sort((a,b)=>b.w-a.w);
+  const out = [], perTop = new Map();
+  for (const x of subs){ if (out.length >= 12) break; const n = perTop.get(x.top)||0; if (n >= 2) continue; perTop.set(x.top, n+1); out.push(x.e); }
+  for (let i=out.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+function maybeFun(){
+  if (!FUN || funShown || !CAT || TEST || ui.view!=="browse" || ui.src || store.get("funDone", 0) || document.querySelector(".sheet")) return;
+  if (interactions() > 0 || log.some(x=>x.a==="fun" || x.a==="funq")){ store.set("funDone", 1); return; }
+  funShown = true; setTimeout(()=>{ if (ui.view==="browse" && !document.querySelector(".sheet")) funSheet(); }, 700);
+}
+function funSheet(){
+  const tiles = funTiles(); if (tiles.length < 4) return;
+  const s = document.createElement("div"); s.className = "sheet fun"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true"); s.setAttribute("aria-labelledby","funH");
+  s.innerHTML = `<div class="box"><h3 id="funH">What sounds fun?</h3><p class="sub">Tap anything that looks good. Your picks start fitting you right away.</p>
+    <div class="fun-grid">${tiles.map(e=>`<button type="button" class="fun-tile" data-fun="${esc(e.id)}" aria-pressed="false"><b aria-hidden="true">${icon(e)}</b><img src="${esc(e.image)}" alt="" decoding="async"${Array.isArray(e.focus) && e.focus.length===2 ? ` style="object-position:${+e.focus[0]||50}% ${+e.focus[1]||40}%"` : ""} onerror="this.remove()"><span>${esc(e.title)}</span><i aria-hidden="true">✓</i></button>`).join("")}</div>
+    <label class="lbl" for="funIn">Anything else you're into? <small>(optional)</small></label>
+    <input id="funIn" maxlength="200" autocomplete="off" placeholder="e.g. jazz, clean comedy, things for kids" value="${esc(funText)}">
+    <div class="actions"><button class="btn primary" id="funGo">Show my picks</button><button class="btn" id="funSkip">Skip</button></div></div>`;
+  document.body.appendChild(s);
+  const close = () => { s.remove(); store.set("funDone", 1); };
+  s.addEventListener("click", ev=>{
+    const t = ev.target.closest(".fun-tile");
+    if (t){ t.setAttribute("aria-pressed", t.getAttribute("aria-pressed")==="true" ? "false" : "true"); return; }
+    if (ev.target.id==="funSkip" || ev.target===s){ close(); return; }
+    if (ev.target.id==="funGo"){
+      const picked = [...s.querySelectorAll('.fun-tile[aria-pressed="true"]')].map(b=>BYID.get(b.dataset.fun)).filter(Boolean);
+      const text = s.querySelector("#funIn").value.trim().replace(/\s+/g," ").slice(0,200);
+      // Answering again replaces the earlier answers.
+      log = log.filter(x=>x.a!=="fun" && x.a!=="funq");
+      for (const e of picked) record("fun", e);
+      funMatches(text).forEach((m,i)=>record("funq", null, {k:m.path, e:"funq-"+i, f:{p:[m.path], sy:m.sy}}));
+      funText = text; store.set("funText", funText); scheduleSync();
+      close(); navSeq++; orderMemo.clear(); recCache = null; yoursCache = null;
+      // Answers go straight to Recommended for You, the view built around the visitor; Best match on the home page
+      // deliberately keeps popularity first. Skipping (nothing picked or typed) just closes the panel.
+      if (picked.length || text){ toast("Got it. Here are your picks."); go({view:"for-you"}); }
+      else render();
+    }
+  });
+  s.addEventListener("keydown", ev=>{ if (ev.key==="Escape") close(); if (ev.key==="Enter" && ev.target.id==="funIn"){ ev.preventDefault(); s.querySelector("#funGo").click(); } });
+  setTimeout(()=>s.querySelector(".fun-tile")?.focus(), 50);
+}
+addEventListener("click", ev=>{ if (ev.target.closest && ev.target.closest("#funAgain")){ funShown = true; funSheet(); } });
+
 function shareSheet(e, src){
   const s = document.createElement("div"); s.className = "sheet"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true");
   const fit = friendFit(e) || [];
@@ -1843,7 +1972,7 @@ const betaApi = (() => {
     : what === "user" ? {id: async () => myId(), isOwner: async () => false} : null };
 })();
 const host = BETA ? betaApi : (typeof claude !== "undefined" ? claude : {use: async () => null});
-function profilePayload(){ return {log:log.slice(-400), bookmarks, ticketed, hidden, friends, ...(INVITES ? {invites: invitesSent.slice(0,60)} : {}), updatedAt:new Date().toISOString()}; }
+function profilePayload(){ return {log:log.slice(-400), bookmarks, ticketed, hidden, friends, ...(INVITES ? {invites: invitesSent.slice(0,60)} : {}), ...(FUN && funText ? {funText} : {}), updatedAt:new Date().toISOString()}; }
 async function subscribe(email){
   // Tester mode: show the signup working, but save it only in this tab and send nothing.
   if (TEST){ sub = {email, city:ui.city, cityName:cityName(), dist:ui.dist, active:true, at:new Date().toISOString()}; store.set("sub", sub); return true; }
