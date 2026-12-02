@@ -293,6 +293,18 @@ label.lbl input.myname{margin-left:8px;width:auto}
 .stat span{font-size:13px;color:var(--joy-ink-2)}
 .foot{margin-top:36px;color:var(--joy-ink-2);font-size:13px;display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--joy-border);padding-top:16px}
 .foot button{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font-size:13px}
+.sheet.form{align-items:center}
+.sheet.form .box{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;gap:8px}
+.sheet.form h3{margin:0 0 4px;font-size:20px;font-family:var(--font-display)}
+.sheet.form .sub{margin:0 0 4px}
+.sheet.form input,.sheet.form textarea{font:inherit;padding:9px 11px;border:1px solid var(--joy-border);border-radius:10px;width:100%;box-sizing:border-box}
+.sheet.form textarea{min-height:96px;resize:vertical}
+.sheet.form .lbl{margin:6px 0 0}
+.sheet.form .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:480px){.sheet.form .row2{grid-template-columns:1fr}}
+.sheet.form .bad{border-color:#C2410C;box-shadow:0 0 0 2px rgba(194,65,12,.18)}
+.sheet.form .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.sheet.form .err{color:#C2410C}
 .sheet{position:fixed;inset:0;z-index:40;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .sheet .box{background:#fff;border-radius:var(--r-lg);padding:20px;width:min(460px,100%);display:grid;gap:12px;box-shadow:var(--shadow-pop)}
 .sheet.fun{align-items:center}
@@ -401,6 +413,8 @@ label.lbl input.myname{margin-left:8px;width:auto}
     <button id="acctLink" data-go="account">Email settings</button>
     <button id="resetLink">Reset preferences</button>
     <button id="statsLink" data-go="account" hidden>Signup stats</button>
+    <button id="submitLink" hidden>Submit an event</button>
+    <button id="ideaLink" hidden>How can we make this site more useful to you?</button>
   </footer>
 </div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1623,27 +1637,70 @@ function setFriend(name, contact){
   if (contact){ contacts = {...contacts, [have]: contact}; store.set("contacts", contacts); }
   return have;
 }
-/* Beta only: a Feedback button on every page. What a tester writes is saved with where they were on the site. */
-function feedbackSheet(){
-  const s = document.createElement("div"); s.className = "sheet"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true");
-  s.innerHTML = `<div class="box"><h3>Tell us what you think</h3>
-    <p class="lbl">What's confusing, missing or annoying? What do you like?</p>
-    <textarea id="fbText" maxlength="4000" placeholder="Type anything. It goes straight to the GetJoy team."></textarea>
-    <p class="fine" id="fbErr" hidden>Couldn't send that. Please try again in a moment.</p>
-    <div class="actions"><button class="btn primary" id="fbSend">Send feedback</button><button class="btn" id="fbCancel">Cancel</button></div></div>`;
+/* Beta only: the footer's two forms. Both go to the getjoy-forms Supabase function, which saves them and emails them to
+   Dave right away. "How can we make this site more useful to you?" is also what the floating Feedback button opens. */
+const FORMS_URL = "https://pjbuenezxgnvhmflxula.supabase.co/functions/v1/getjoy-forms";
+async function sendForm(body){
+  const r = await fetch(FORMS_URL, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({...body, where:location.hash.slice(0,200), city:ui.city})});
+  if (!r.ok) throw new Error("send "+r.status);
+  return r.json();
+}
+function formSheet(html, onSend){
+  const s = document.createElement("div"); s.className = "sheet form"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true"); s.setAttribute("aria-labelledby","formH");
+  s.innerHTML = `<div class="box">${html}<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
+    <p class="fine err" hidden>Couldn't send that. Please check the highlighted fields, or try again in a moment.</p>
+    <div class="actions"><button class="btn primary" data-send>Send</button><button class="btn" data-cancel>Cancel</button></div></div>`;
   const close = () => s.remove();
   s.addEventListener("click", async ev => {
-    if (ev.target===s || ev.target.closest("#fbCancel")){ close(); return; }
-    const b = ev.target.closest("#fbSend"); if (!b) return;
-    const text = s.querySelector("#fbText").value.trim(); if (!text){ s.querySelector("#fbText").focus(); return; }
-    b.disabled = true; s.querySelector("#fbErr").hidden = true;
-    try { if (!db || !uid) throw new Error("offline");
-      await db.doc("feedback/"+uid+"-"+Date.now()).set({t:new Date().toISOString(), text, where:location.hash.slice(0,200), city:ui.city, email:sub?sub.email:null, screen:innerWidth+"x"+innerHeight, ua:navigator.userAgent.slice(0,200)});
-      close(); toast("Thanks! Your feedback was sent.");
-    } catch(e){ b.disabled = false; s.querySelector("#fbErr").hidden = false; }
+    if (ev.target===s || ev.target.closest("[data-cancel]")){ close(); return; }
+    const b = ev.target.closest("[data-send]"); if (!b) return;
+    const err = s.querySelector(".err"); err.hidden = true;
+    const bad = [...s.querySelectorAll("[required]")].filter(f=>!f.value.trim() || (f.checkValidity && !f.checkValidity()));
+    s.querySelectorAll(".bad").forEach(f=>f.classList.remove("bad"));
+    if (bad.length){ bad.forEach(f=>f.classList.add("bad")); bad[0].focus(); return; }
+    b.disabled = true; b.textContent = "Sending…";
+    try { await onSend(s, s.querySelector(".hp").value); close(); }
+    catch(e){ b.disabled = false; b.textContent = "Send"; err.hidden = false; }
   });
-  document.body.appendChild(s); s.querySelector("#fbText").focus();
+  s.addEventListener("keydown", ev=>{ if (ev.key==="Escape") close(); });
+  document.body.appendChild(s); setTimeout(()=>s.querySelector("textarea, input:not(.hp)")?.focus(), 30);
 }
+function feedbackSheet(){
+  formSheet(`<h3 id="formH">How can we make GetJoy more useful to you?</h3>
+    <label class="lbl" for="fbText">Tell us what you'd like, what's missing, or what's confusing.</label>
+    <textarea id="fbText" maxlength="4000" required placeholder="e.g. Show more free things for kids on weekends"></textarea>
+    <label class="lbl" for="fbEmail">Your email <small>(optional, if you'd like a reply)</small></label>
+    <input id="fbEmail" type="email" maxlength="254" autocomplete="email" value="${esc(sub ? sub.email : "")}">`,
+  async (s, hp) => {
+    const text = s.querySelector("#fbText").value.trim(), email = s.querySelector("#fbEmail").value.trim();
+    await sendForm({kind:"idea", text, email, website:hp});
+    toast("Thanks! Dave will read it.");
+  });
+}
+function submitSheet(){
+  const today = new Date().toISOString().slice(0,10);
+  formSheet(`<h3 id="formH">Submit an event</h3>
+    <p class="sub">Know of a public event in or near ${esc(cityName())}? Tell us about it. We check every submission before it goes on GetJoy, usually within a day.</p>
+    <label class="lbl" for="seTitle">Event name</label><input id="seTitle" maxlength="160" required>
+    <div class="row2"><div><label class="lbl" for="seDate">Date</label><input id="seDate" type="date" min="${today}" required></div>
+      <div><label class="lbl" for="seTime">Start time <small>(optional)</small></label><input id="seTime" type="time"></div></div>
+    <label class="lbl" for="seEnd">Last day, if it runs more than one day <small>(optional)</small></label><input id="seEnd" type="date" min="${today}">
+    <label class="lbl" for="seVenue">Venue or place</label><input id="seVenue" maxlength="120" required>
+    <div class="row2"><div><label class="lbl" for="seCity">City</label><input id="seCity" maxlength="60" required value="${esc(ui.city==="anywhere" ? "" : cityName())}"></div>
+      <div><label class="lbl" for="seAddr">Street address <small>(optional)</small></label><input id="seAddr" maxlength="200"></div></div>
+    <label class="lbl" for="seUrl">Link to the event page or tickets</label><input id="seUrl" type="url" maxlength="500" required placeholder="https://">
+    <label class="lbl" for="sePrice">Price <small>(optional, e.g. Free or $15)</small></label><input id="sePrice" maxlength="60">
+    <label class="lbl" for="seDesc">What is it? <small>(optional)</small></label><textarea id="seDesc" maxlength="1500" rows="3"></textarea>
+    <label class="lbl" for="seEmail">Your email <small>(in case we have a question)</small></label>
+    <input id="seEmail" type="email" maxlength="254" autocomplete="email" required value="${esc(sub ? sub.email : "")}">`,
+  async (s, hp) => {
+    const v = id => s.querySelector(id).value.trim();
+    await sendForm({kind:"event", title:v("#seTitle"), date:v("#seDate"), time:v("#seTime"), endDate:v("#seEnd"), venue:v("#seVenue"),
+      eventCity:v("#seCity"), address:v("#seAddr"), url:v("#seUrl"), price:v("#sePrice"), description:v("#seDesc"), email:v("#seEmail"), website:hp});
+    toast("Thanks! We'll check it and add it soon.");
+  });
+}
+if (BETA){ for (const [id, fn] of [["#submitLink", submitSheet], ["#ideaLink", feedbackSheet]]){ const b = document.querySelector(id); b.hidden = false; b.addEventListener("click", fn); } }
 if (BETA){ const fb = document.querySelector("#fbBtn"); fb.hidden = false; fb.addEventListener("click", feedbackSheet); }
 if (BETA) addEventListener("click", ev => { const a = ev.target.closest && ev.target.closest('a[target="_blank"]'); if (a && /^https?:/i.test(a.getAttribute("href")||"")) a.target = "_self"; }, true);
 function openLink(href){ const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }
