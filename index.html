@@ -313,6 +313,7 @@ label.lbl input.myname{margin-left:8px;width:auto}
 .sheet.fun .sub{margin:-6px 0 0}
 .fun-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 @media (max-width:560px){.fun-grid{grid-template-columns:repeat(3,1fr)}}
+.ph img.nf{object-position:50% 40%}
 .fun-tile{position:relative;display:block;padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;background:#f3f1ee;aspect-ratio:1/1;cursor:pointer;text-align:left}
 .fun-tile b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:30px;font-size:34px}
 .fun-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -359,7 +360,8 @@ label.lbl input.myname{margin-left:8px;width:auto}
   .logo img{height:32px}
   .pill{padding:7px 10px;font-size:14px}
   .card{grid-template-columns:62px minmax(0,1fr);gap:12px;padding:10px}
-  .ph{grid-column:1/-1;grid-row:1;height:auto;aspect-ratio:16/9;max-height:230px}
+  .ph{grid-column:1/-1;grid-row:1;height:auto;aspect-ratio:12/5;max-height:150px}
+  .ph img.nf{object-position:50% 25%}
   .dt{align-self:start}
   .dt .d{font-size:28px}
   .title{font-size:19px}
@@ -436,6 +438,10 @@ const SUPA_FILES = SUPA + "/storage/v1/object/public/site/";
 const ART_URL = BETA ? "https://beta.getjoy.com/" : "https://claude.ai/artifact/Hiqz8YSSECMv1obSdjFi2R";
 // Photos live in Claude's storage as "/_blob/<id>"; the beta keeps a copy of each as photos/<id>.webp.
 // A card photo that fails to load is replaced by the category icon, the same as an event with no photo.
+/* A photo's focus is where the daily refresh found faces; [50,40] (or none) means it found none. Those photos are
+   aimed a little higher on phones, where the strip is short, since heads are usually in the upper part of the frame. */
+// A "face" found in the bottom third is almost always a false match (hands, a shirt pattern), so it's ignored too.
+const hasFace = e => Array.isArray(e.focus) && e.focus.length===2 && !(+e.focus[0]===50 && +e.focus[1]===40) && +e.focus[1] <= 66;
 window.noImg = im => { const s = document.createElement("span"); s.className = "noimg"; s.setAttribute("aria-hidden","true"); s.innerHTML = im.dataset.icon || ""; im.replaceWith(s); };
 const imgUrl = u => BETA && typeof u === "string" && u.startsWith("/_blob/") ? SUPA_FILES + "photos/" + u.slice(7) + ".webp" : u;
 if (BETA){ const lg = document.querySelector("#home img"); if (lg) lg.src = "logo.png";
@@ -883,7 +889,7 @@ function cardHTML(e, rec){
       : onNow ? `<div class="dt now" aria-hidden="true"><span class="m">Thru ${fmt(e._e,{month:"short"})}</span><span class="d">${fmt(e._e,{day:"numeric"})}</span><span class="t">On now</span></div>`
       : `<div class="dt" aria-hidden="true"><span class="w">${fmt(d,{weekday:"short"})}</span><span class="m">${fmt(d,{month:"short"})}</span><span class="d">${fmt(d,{day:"numeric"})}</span><span class="t">${esc(time)}</span></div>`}
     <div class="ph"><a class="ph-link" data-act="titlelink" href="${esc(e.url)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"></a>
-      ${e.image ? `<img src="${esc(e.image)}" alt="" loading="lazy" decoding="async"${Array.isArray(e.focus) && e.focus.length===2 ? ` style="object-position:${+e.focus[0]||50}% ${+e.focus[1]||40}%"` : ""} onerror="noImg(this)" data-icon="${esc(icon(e))}">` : `<span class="noimg" aria-hidden="true">${icon(e)}</span>`}
+      ${e.image ? `<img src="${esc(e.image)}" alt="" loading="lazy" decoding="async"${hasFace(e) ? ` style="object-position:${+e.focus[0]||50}% ${+e.focus[1]||40}%"` : ` class="nf"`} onerror="noImg(this)" data-icon="${esc(icon(e))}">` : `<span class="noimg" aria-hidden="true">${icon(e)}</span>`}
       ${status ? `<span class="badge status ${status[1]}">${status[0]}</span>` : ""}
     </div>
     <div class="body">
