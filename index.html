@@ -377,7 +377,7 @@ label.lbl input.myname{margin-left:8px;width:auto}
   <button class="logo" id="home" aria-label="GetJoy home"><img src="/_blob/e5a32f9285b76ece47ba7eed566c0c74" alt="GetJoy" width="720" height="252"></button>
   <p class="tagline">Do more <span class="hl">fun things</span> with <span class="or">friends</span></p>
   <nav class="tabs" aria-label="When">
-    <button class="tab" data-tab="coming-up">All</button>
+    <button class="tab" data-tab="coming-up">Anytime</button>
     <button class="tab" data-tab="today">Today</button>
     <button class="tab" data-tab="this-weekend">This weekend</button>
   </nav>
@@ -714,7 +714,7 @@ function miles(a,b){ if (b.movie) return 0;   // a new movie is in theaters ever
   const R=3958.8,p=Math.PI/180; const x=(b.lng-a.lng)*p*Math.cos((a.lat+b.lat)/2*p), y=(b.lat-a.lat)*p; return R*Math.hypot(x,y); }
 function cityCenter(){ return cityBySlug(ui.city) || cityBySlug("palo-alto") || {lat:37.4443,lng:-122.1598}; }
 function defaultWhen(){ return "coming-up"; }
-const PRESETS = [["today","Today"],["tomorrow","Tomorrow"],["this-weekend","This weekend"],["this-week","This week"],["next-week","Next week"],["coming-up","Coming up"]];
+const PRESETS = [["today","Today"],["tomorrow","Tomorrow"],["this-weekend","This weekend"],["this-week","This week"],["next-week","Next week"],["coming-up","Anytime"]];
 function range(when){
   const now = new Date(), p = la(now), t = dnum(p.y,p.m,p.d), wd = p.wd;
   const sunday = t + (wd===0 ? 7 : 7-wd);
@@ -1454,7 +1454,7 @@ function tabStatsHTML(){
       <div class="stat"><b>${n}</b><span>Visitors since Nov 17</span></div>
       <div class="stat"><b>${pct(td)}%</b><span>Used Today · ${td} · ${tabs("today")} tab clicks</span></div>
       <div class="stat"><b>${pct(wk)}%</b><span>Used This weekend · ${wk} · ${tabs("this-weekend")} tab clicks</span></div>
-      <div class="stat"><b>${tabs("coming-up")}</b><span>"All" tab clicks</span></div>
+      <div class="stat"><b>${tabs("coming-up")}</b><span>"Anytime" tab clicks</span></div>
     </div></div>`;
 }
 let recCache = null, yoursCache = null, forYouVisit = 0, lastView = null;
@@ -1495,7 +1495,7 @@ function render(){
   $("#ctxbar").hidden = ui.view==="account" || ui.view==="event" || ui.view==="saved" || ui.view==="venue" || ui.view==="invite";
   const qi = $("#q"); if (qi && document.activeElement!==qi) qi.value = ui.q||"";
   // The tagline lives in the header now, so there's no big headline. A tab is highlighted only when the dates match it
-  // exactly (All = "Coming up"); any other date choice from the Date filter leaves none highlighted.
+  // exactly (Anytime = "coming-up"); any other date choice from the Date filter leaves none highlighted.
   $("#heroSlot").innerHTML = "";
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-current", ui.view==="browse" && t.dataset.tab===ui.when ? "page" : "false"));
   if (!CAT){ $("#view").innerHTML = `<div class="empty"><strong>Finding fun near you…</strong>Loading this week's events.</div>`; return; }
@@ -1896,7 +1896,7 @@ document.addEventListener("click", ev => {
   const rb = t.closest("[data-reply]"); if (rb){ sendReply(ui.invite, rb.dataset.reply); return; }
   if (t.closest("[data-go-home]")){ go({view:"browse", node:"", q:"", site:null, invite:null}); return; }
   const goBtn = t.closest("[data-go]"); if (goBtn){ const v = goBtn.dataset.go; go({view:v, node: v==="browse"?ui.node:ui.node}); return; }
-  // The logo is "start over": no category, search or site, and dates back to All (Coming up). City and distance stay,
+  // The logo is "start over": no category, search or site, and dates back to Anytime. City and distance stay,
   // since they're where the visitor is, not a browsing filter.
   if (t.closest("#home")){ saved.when = "coming-up"; store.set("when", "coming-up"); closePops(); go({view:"browse", node:"", q:"", site:null, when:"coming-up"}); return; }
   const ss = t.closest("[data-side-site]"); if (ss){ const k = ss.dataset.sideSite;
