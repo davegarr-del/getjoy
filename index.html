@@ -163,6 +163,7 @@ button{font:inherit;color:inherit}
 
 /* Results bar */
 .relhead{margin:18px 0 10px;font-size:15px}
+.aibox{margin-top:8px}.aiwait{color:var(--joy-ink-soft,#8A6D58);font-size:14px;padding:14px 4px}
 .askc{display:inline-block;background:var(--joy-cream);border:1px solid var(--joy-border);border-radius:999px;padding:1px 9px;margin:0 2px;font-size:.88em;font-weight:600}
 .resbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 10px;flex-wrap:wrap}
 .resbar h3{font:500 12px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--joy-ink-2);margin:0}
@@ -1152,7 +1153,7 @@ const ASK_STOP = new Set(("i im i'm me my we us our you a an the to do for with 
   "some something somethin things thing stuff anything everything what whats is are there any fun good best great cool nice "+
   "event events show shows activity activities happening going want wanna looking look find go out see can where should would "+
   "like love please local nearby here ideas idea place places options option date me plans plan time take get "+
-  "two couple friends friend people wife husband partner family-friendly").split(" "));
+  "two couple friends friend people wife husband partner family-friendly year years old who loves likes enjoys into really would").split(" "));
 const MONTHS = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
 const WDAYS = ["sun","mon","tue","wed","thu","fri","sat"];
 function parseAsk(raw){
@@ -1202,7 +1203,7 @@ function parseAsk(raw){
   // Categories and style tags (FUN_WORDS), then any words left over
   const fm = funMatches(t); out.nodes = fm.map(x=>x.path); out.styles = [...new Set(fm.flatMap(x=>x.sy))];
   const covered = w => FUN_WORDS.some(([re]) => re.test(" "+w+" "));
-  out.words = t.trim().split(/\s+/).filter(w=>w && !ASK_STOP.has(w) && !/^[$\-/:.]+$/.test(w) && !(fm.length && covered(w)));
+  out.words = t.trim().split(/\s+/).filter(w=>w && !ASK_STOP.has(w) && !/^[$\-/:.0-9]+$/.test(w) && !(fm.length && covered(w)));
   // A team or school named in the request must appear in the event too ("warriors" is Warriors games, not all basketball).
   for (const m of t.matchAll(/\b(49ers|niners|warriors|valkyries|sharks|earthquakes|giants|barracuda|stanford|broncos|spartans|dons|gaels)\b/g)) if (!out.words.includes(m[1])) out.words.push(m[1].replace("niners","49ers"));
   for (const n of out.nodes){ const nm = NODES.get(n)?.name; if (nm && !labels.includes(nm)) labels.push(nm); }
@@ -1230,6 +1231,44 @@ function askWhere(a, e, wide){
   if (a.city) return miles(a.city, e) <= Math.max(5, ui.dist==="any" ? 5 : Math.min(+ui.dist, 10));
   return inCity(e);
 }
+/* ============ AI search (beta) ============
+   When a search shows fewer than 3 events, the page asks the getjoy-ask function (Claude reads the whole catalog) for
+   events that fit the words, then shows them below with Claude's one-line reason, after applying the person's dates
+   and place. Answers are kept per search for the visit, so retyping costs nothing. */
+const AI_SEARCH = BETA || /[?&]aitest\b/.test(location.search);
+const ASK_URL = "https://pjbuenezxgnvhmflxula.supabase.co/functions/v1/getjoy-ask";
+const aiCache = new Map(); let aiTimer = 0;
+function aiSlot(q, shownIds){
+  if (!AI_SEARCH || q.length < 3) return "";
+  clearTimeout(aiTimer);
+  aiTimer = setTimeout(()=>aiAsk(q, shownIds), aiCache.has(q.toLowerCase()) ? 0 : 900);
+  return `<div id="aiBox" class="aibox" data-q="${esc(q)}"><div class="aiwait">✨ Asking GetJoy's AI for more ideas…</div></div>`;
+}
+async function aiAsk(q, shownIds){
+  const key = q.toLowerCase();
+  let res = aiCache.get(key);
+  if (!res){
+    try {
+      const r = await fetch(ASK_URL, {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({q, near: `${cityName()}${ui.dist==="any"?"":", within "+ui.dist+" miles"}`, dates: range(ui.when).label})});
+      res = r.ok ? await r.json() : {error: r.status};
+    } catch(err){ res = {error: "offline"}; }
+    if (!res.error) aiCache.set(key, res);
+  }
+  aiFill(q, res, shownIds);
+}
+function aiFill(q, res, shownIds){
+  const box = $("#aiBox"); if (!box || box.dataset.q !== q || ui.q.trim() !== q) return;
+  if (res.error){ box.innerHTML = `<div class="aiwait">${res.error===503 || res.error===429 ? "GetJoy's AI is taking a break, so that's all for now." : "That's everything that matches. Try other words, or fewer details."}</div>`; return; }
+  const a = parseAsk(q), r = a.when || range(ui.when), skip = new Set(shownIds);
+  const byId = new Map(EVENTS.map(e=>[e.id,e])), why = new Map((res.picks||[]).map(p=>[p.id,p.why]));
+  const found = (res.picks||[]).map(p=>byId.get(p.id)).filter(e=>e && !skip.has(e.id) && !isOver(e) && !hidden.includes(e.id));
+  const near = found.filter(e=>inRange(e,r) && askWhere(a,e)), far = found.filter(e=>!near.includes(e));
+  const list = near.length ? near : far;
+  if (!list.length){ box.innerHTML = `<div class="aiwait">GetJoy's AI didn't find anything else for that.</div>`; return; }
+  box.innerHTML = `<div class="relhead"><strong>✨ GetJoy AI suggests${near.length ? "" : ", on other dates or farther away"}</strong>${res.understood?` for <span class="askc">${esc(res.understood)}</span>`:""}</div>
+    <div class="list">${list.slice(0,12).map(e=>cardHTML(e, why.get(e.id) ? {why:"✨ "+why.get(e.id)} : undefined)).join("")}</div>`;
+}
 function renderSearch(){
   const q = ui.q.trim(), a = parseAsk(q), why = new Map();
   const upcoming = EVENTS.filter(e=>!isOver(e) && !hidden.includes(e.id));
@@ -1248,7 +1287,8 @@ function renderSearch(){
     }
     if (extra>0) html += `<div class="empty" style="margin-top:14px"><strong>${extra} more ${extra===1?"match":"matches"} on other dates or farther away.</strong><button class="btn primary" id="widenQ">Show all ${all.length}</button></div>`;
     if (rel.list.length){ if (!list.length && !extra) html += `<div class="empty" style="margin-top:14px;padding:14px"><strong>Nothing called “${esc(q)}” yet, but these are related.</strong></div>`; html += relatedHTML(q, rel, why, near); }
-    else if (!list.length && !extra) html += `<div class="empty"><strong>No events match “${esc(q)}”.</strong>Try a shorter word, an artist or a venue name, or ask for something like “free things for kids this weekend”.</div>`;
+    else if (!list.length && !extra && !AI_SEARCH) html += `<div class="empty"><strong>No events match “${esc(q)}”.</strong>Try a shorter word, an artist or a venue name, or ask for something like “free things for kids this weekend”.</div>`;
+    if (list.length + rel.list.length < 3) html += aiSlot(q, [...list, ...rel.list].map(e=>e.id));
     return html;
   }
   // A request: its own dates (else the date menu's), its own city (else the City and Distance menus), then Best match order.
@@ -1267,8 +1307,9 @@ function renderSearch(){
   }
   if (rel.list.length){ if (!list.length) html += `<div class="empty" style="margin-top:14px;padding:14px"><strong>Nothing called “${esc(a.words.join(" "))}” yet, but these are related.</strong></div>`; html += relatedHTML(a.words.join(" "), rel, why, true); }
   else if (!list.length && wider>0) html += `<div class="empty"><strong>Nothing quite matches${a.when?" "+esc(a.when.label):""}${a.city?" near "+esc(a.city.name):""}.</strong>${wider} ${wider===1?"event fits":"events fit"} on other dates or farther away.<div class="actions" style="justify-content:center"><button class="btn primary" id="widenAsk">Show ${wider===1?"it":"them"}</button></div></div>`;
-  else if (!list.length) html += `<div class="empty"><strong>Nothing matches that yet.</strong>Try fewer details, or a different day.</div>`;
-  else if (wider>0 && list.length < 6) html += `<div class="empty" style="margin-top:14px"><strong>${wider} more on other dates or farther away.</strong><button class="btn" id="widenAsk">Show them too</button></div>`;
+  else if (!list.length && !AI_SEARCH) html += `<div class="empty"><strong>Nothing matches that yet.</strong>Try fewer details, or a different day.</div>`;
+  else if (wider>0 && list.length && list.length < 6) html += `<div class="empty" style="margin-top:14px"><strong>${wider} more on other dates or farther away.</strong><button class="btn" id="widenAsk">Show them too</button></div>`;
+  if (list.length + rel.list.length < 3) html += aiSlot(q, [...list, ...rel.list].map(e=>e.id));
   return html;
 }
 function renderVenue(){
