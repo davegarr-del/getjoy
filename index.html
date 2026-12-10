@@ -163,6 +163,7 @@ button{font:inherit;color:inherit}
 
 /* Results bar */
 .relhead{margin:18px 0 10px;font-size:15px}
+.runs{margin-top:8px;font-size:13px;color:var(--joy-ink-soft,#6B5A4E);display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rund{border:1px solid var(--joy-border,#EADBCB);border-radius:999px;padding:2px 9px;color:inherit;text-decoration:none;font-weight:600;background:#fff}a.rund:hover{border-color:var(--joy-orange,#FF5A1F)}.rund.more{background:none;border:0;padding:2px 2px}
 .aibox{margin-top:8px}.aiwait{color:var(--joy-ink-soft,#8A6D58);font-size:14px;padding:14px 4px}
 .askc{display:inline-block;background:var(--joy-cream);border:1px solid var(--joy-border);border-radius:999px;padding:1px 9px;margin:0 2px;font-size:.88em;font-weight:600}
 .resbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 10px;flex-wrap:wrap}
@@ -873,6 +874,26 @@ function catLinks(e){
   for (let i=1;i<=Math.min(2,p.length);i++){ const path = p.slice(0,i).join("/"), n = NODES.get(path); if (n) out.push(`<button class="catlink" data-catlink="${esc(path)}">${esc(n.name)}</button>`); }
   return out.join(" &gt; ");
 }
+/* Runs: the same show on several dates (a comic's week at the Punch Line, a weekly market) shows as one card, with its
+   other dates as small links. Performers (comedy and music) are grouped by title within a city, so a run that moves
+   between clubs stays together; anything else only at the same venue, so "Story Time" at two libraries stays apart. */
+let RUNIX = null, RUNIX_OF = null;
+const runKey = e => e._rk || (e._rk = String(e.title).toLowerCase().replace(/\([^)]*\)/g," ").replace(/[^a-z0-9]+/g," ").trim()
+  + "|" + (e.paths.some(x=>/^(comedy|music)/.test(x)) ? e.city : e.venue));
+function runsOf(e){
+  if (RUNIX_OF !== EVENTS){ RUNIX = new Map(); for (const x of EVENTS){ if (x.movie) continue; const k = runKey(x); if (!RUNIX.has(k)) RUNIX.set(k, []); RUNIX.get(k).push(x); } RUNIX_OF = EVENTS; }
+  return e.movie ? [] : (RUNIX.get(runKey(e)) || []).filter(o=>o.id!==e.id && !isOver(o) && !hidden.includes(o.id));
+}
+// Keeps only the first (best-placed) date of each run in a list.
+function grp(list, get = x=>x){
+  const seen = new Set();
+  return list.filter(x=>{ const e = get(x); if (e.movie) return true; const k = runKey(e); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+function runsHTML(e){
+  const more = runsOf(e).sort((a,b)=>a._s-b._s); if (!more.length) return "";
+  const d = o => numLabel(o._sd,{weekday:"short",month:"short",day:"numeric"}) + (o.venue !== e.venue ? " at " + o.venue.replace(/ (San Francisco|San Jose)$/,"") : "");
+  return `<div class="runs">📅 Also ${more.slice(0,6).map(o=>`<a class="rund" href="#e-${esc(o.id)}">${esc(d(o))}</a>`).join("")}${more.length>6?`<span class="rund more">+${more.length-6} more</span>`:""}</div>`;
+}
 function cardHTML(e, rec){
   const d = e._s, open = ui.open.has(e.id), bm = bookmarks.includes(e.id);
   const time = e.timeKnown ? fmt(d,{hour:"numeric",minute:"2-digit"}).replace(":00","").replace(" ","").toLowerCase() : e.movie ? "Opens" : "Times vary";
@@ -901,6 +922,7 @@ function cardHTML(e, rec){
       ${e.description ? `<p class="desc"${open?' style="-webkit-line-clamp:unset"':""}>${esc(e.description)}</p>` : ""}
       <div class="meta">${e.movie ? `<span class="pin">${ICON.pin}<span>In theaters near you</span></span>` : `<span class="pin">${ICON.pin}<button class="venue-link" data-venue="${esc(slug(e.venue))}">${esc(e.venue)}</button></span><span class="dot"></span><span>${esc(dist)}</span>`}${run?`<span class="dot"></span><span>${run}</span>`:""}</div>
       ${(rec || fit || invTags) ? `<div class="tags">${invTags}${rec&&rec.far?`<span class="why drive-tag">🚗 Worth the drive · ${Math.round(rec.far)} mi</span>`:""}${rec?`<span class="why${rec.explore?" new":""}">${esc(rec.why)}</span>`:""}${fit?`<span class="why friend">👥 Good one for ${esc(fit.join(" & "))}</span>`:""}</div>` : ""}
+      ${runsHTML(e)}
       ${open ? `<div class="more-info">${e.address?`<span class="src">${esc(e.address)}</span>`:""}${also.length?`<span class="src">Also listed on ${also.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener" data-act="ticket">${esc(s.site)}</a>`).join(", ")}</span>`:""}</div>` : ""}
     </div>
     <div class="side">
@@ -1142,7 +1164,7 @@ function relatedHTML(q, rel, why, near){
   if (!rel.list.length) return "";
   const show = rel.terms.filter(t => rel.list.some(e=>termHit(e,t))).slice(0,4);
   return `<div class="relhead"><strong>${near ? "Related" : "Related, on other dates or farther away"}:</strong> ${show.map(t=>`<span class="askc">${esc(t)}</span>`).join(" ")}</div>
-  <div class="list">${rel.list.slice(0,ui.shown).map(e=>cardHTML(e, why.has(e.id) ? {why:why.get(e.id)} : undefined)).join("")}</div>${rel.list.length>ui.shown?`<button class="btn loadmore" id="loadMore">Load more (${rel.list.length-ui.shown} left)</button>`:""}`;
+  <div class="list">${grp(rel.list).slice(0,ui.shown).map(e=>cardHTML(e, why.has(e.id) ? {why:why.get(e.id)} : undefined)).join("")}</div>${grp(rel.list).length>ui.shown?`<button class="btn loadmore" id="loadMore">Load more (${grp(rel.list).length-ui.shown} left)</button>`:""}`;
 }
 /* ============ Ask GetJoy ============
    The search box also takes plain requests ("free things for kids this weekend", "jazz saturday night under $40",
@@ -1267,7 +1289,7 @@ function aiFill(q, res, shownIds){
   const list = near.length ? near : far;
   if (!list.length){ box.innerHTML = `<div class="aiwait">GetJoy's AI didn't find anything else for that.</div>`; return; }
   box.innerHTML = `<div class="relhead"><strong>✨ GetJoy AI suggests${near.length ? "" : ", on other dates or farther away"}</strong>${res.understood?` for <span class="askc">${esc(res.understood)}</span>`:""}</div>
-    <div class="list">${list.slice(0,12).map(e=>cardHTML(e, why.get(e.id) ? {why:"✨ "+why.get(e.id)} : undefined)).join("")}</div>`;
+    <div class="list">${grp(list).slice(0,12).map(e=>cardHTML(e, why.get(e.id) ? {why:"✨ "+why.get(e.id)} : undefined)).join("")}</div>`;
 }
 function renderSearch(){
   const q = ui.q.trim(), a = parseAsk(q), why = new Map();
@@ -1277,7 +1299,7 @@ function renderSearch(){
     const all = upcoming.filter(e=>matchQ(e,q));
     const extra = all.length - list.length;
     let html = `<div class="resbar" style="margin-top:16px"><h3>${list.length} ${list.length===1?"result":"results"} for “${esc(q)}” · ${esc(cityName())} · ${esc(range(ui.when).label)}</h3><button class="btn" id="clearQ">Clear search</button></div>`;
-    if (list.length) html += `<div class="list">${list.slice(0,ui.shown).map(e=>cardHTML(e)).join("")}</div>${list.length>ui.shown?`<button class="btn loadmore" id="loadMore">Load more (${list.length-ui.shown} left)</button>`:""}`;
+    if (list.length) { const g = grp(list); html += `<div class="list">${g.slice(0,ui.shown).map(e=>cardHTML(e)).join("")}</div>${g.length>ui.shown?`<button class="btn loadmore" id="loadMore">Load more (${g.length-ui.shown} left)</button>`:""}`; }
     // Few or no exact matches: show related events too (nearby first, else anywhere and anytime).
     let rel = {list:[]}, near = true;
     if (list.length < 3){
@@ -1298,7 +1320,7 @@ function renderSearch(){
   const wider = base.length - list.length;
   const where = a.city ? "" : ` · ${esc(cityName())}`, when = a.when ? "" : ` · ${esc(r.label)}`;
   let html = `<div class="resbar" style="margin-top:16px"><h3>${list.length} ${list.length===1?"pick":"picks"}: ${a.labels.map(l=>`<span class="askc">${esc(l)}</span>`).join(" ")}${a.words.length?` <span class="askc">“${esc(a.words.join(" "))}”</span>`:""}${where}${when}</h3><button class="btn" id="clearQ">Clear search</button></div>`;
-  if (list.length) html += `<div class="list">${list.slice(0,ui.shown).map(e=>cardHTML(e, why.has(e.id) ? {why:why.get(e.id)} : undefined)).join("")}</div>${list.length>ui.shown?`<button class="btn loadmore" id="loadMore">Load more (${list.length-ui.shown} left)</button>`:""}`;
+  if (list.length) { const g = grp(list); html += `<div class="list">${g.slice(0,ui.shown).map(e=>cardHTML(e, why.has(e.id) ? {why:why.get(e.id)} : undefined)).join("")}</div>${g.length>ui.shown?`<button class="btn loadmore" id="loadMore">Load more (${g.length-ui.shown} left)</button>`:""}`; }
   // Leftover words found little: look for related events with the rest of the request (dates, price, kids...) kept.
   let rel = {list:[]};
   if (list.length < 3 && a.words.length){
@@ -1318,7 +1340,7 @@ function renderVenue(){
   if (!any) return `<div class="empty"><strong>No upcoming events at this venue.</strong><button class="btn primary" data-go="browse">Browse events</button></div>`;
   const addr = (list.find(e=>e.address)||any).address;
   return `<div class="hero"><h1>${esc(any.venue)}</h1><p>${esc(addr || any.city)} · ${list.length} upcoming ${list.length===1?"event":"events"}</p></div>
-    ${list.length ? `<div class="list" style="margin-top:14px">${list.map(e=>cardHTML(e)).join("")}</div>` : `<div class="empty">Nothing coming up here right now.</div>`}
+    ${list.length ? `<div class="list" style="margin-top:14px">${grp(list).map(e=>cardHTML(e)).join("")}</div>` : `<div class="empty">Nothing coming up here right now.</div>`}
     <div class="actions" style="margin-top:14px"><button class="btn" data-go="browse">Browse all events</button></div>`;
 }
 const FILTER_ICON = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>`;
@@ -1395,8 +1417,8 @@ function renderBrowse(){
     : ui.sort==="pop" ? [...list].sort((a,b)=>(b.pop-a.pop) || (a._s-b._s))
     : (()=>{ const w = new Map(), o = keepOrder("best:"+ui.node, sortBest(list, w), e=>e.id), m = orderMemo.get("best:"+ui.node);
         if (!m.why) m.why = w; why = m.why; return o; })();
-  html += `<div class="list">${sorted.slice(0,ui.shown).map(e=>cardHTML(e, why && why.has(e.id) ? {why:why.get(e.id)} : undefined)).join("")}</div>
-    ${sorted.length>ui.shown?`<button class="btn loadmore" id="loadMore">Load more (${sorted.length-ui.shown} left)</button>`:""}`;
+  html += `<div class="list">${grp(sorted).slice(0,ui.shown).map(e=>cardHTML(e, why && why.has(e.id) ? {why:why.get(e.id)} : undefined)).join("")}</div>
+    ${grp(sorted).length>ui.shown?`<button class="btn loadmore" id="loadMore">Load more (${grp(sorted).length-ui.shown} left)</button>`:""}`;
   return html;
 }
 
@@ -1510,20 +1532,20 @@ function recommend(extra=[]){
   // About 1 in 5: something outside their usual interests
   const tops = new Set(pos.flatMap(([,v])=>v.f.p.map(p=>p.split("/")[0])));
   const explore = scored.filter(r=>!r.e.paths.some(p=>tops.has(p.split("/")[0]))).sort((a,b)=>b.e.pop-a.e.pop);
-  const out = [], used = new Set(), leafN = new Map(), topN = new Map(), venueN = new Map(); let ei = 0, si = 0;
+  const out = [], used = new Set(), usedRun = new Set(), leafN = new Map(), topN = new Map(), venueN = new Map(); let ei = 0, si = 0;
   while (out.length < 15 && (si<scored.length || ei<explore.length)){
-    if (pos.length && (out.length+1)%5===0 && ei<explore.length){ const r = explore[ei++]; if (used.has(r.e.id)) continue;
-      used.add(r.e.id); out.push({...r, explore:true, why:`Something different: a popular ${NODES.get(r.e.paths[0].split("/")[0])?.name} pick`}); continue; }
+    if (pos.length && (out.length+1)%5===0 && ei<explore.length){ const r = explore[ei++]; if (used.has(r.e.id) || usedRun.has(runKey(r.e))) continue;
+      used.add(r.e.id); usedRun.add(runKey(r.e)); out.push({...r, explore:true, why:`Something different: a popular ${NODES.get(r.e.paths[0].split("/")[0])?.name} pick`}); continue; }
     // Pick the best remaining event, discounting kinds and venues already on the list so
     // every interest gets a turn instead of one cluster filling the page.
     let best = null, bestAdj = -Infinity;
-    for (const r of scored){ if (used.has(r.e.id)) continue;
+    for (const r of scored){ if (used.has(r.e.id) || usedRun.has(runKey(r.e))) continue;
       const leaf = r.e.paths[0], top = leaf.split("/")[0];
       const pen = Math.max(0.4, Math.pow(0.8, leafN.get(leaf)||0) * Math.pow(0.97, topN.get(top)||0) * Math.pow(0.85, venueN.get(r.e.venue)||0));
       const adj = r.s>0 ? r.s*pen : r.s-(1-pen);
       if (adj>bestAdj){ bestAdj = adj; best = r; } }
     if (!best){ ei = explore.length; si = scored.length; continue; }
-    used.add(best.e.id); out.push(best); si++;
+    used.add(best.e.id); usedRun.add(runKey(best.e)); out.push(best); si++;
     const lf = best.e.paths[0], tp = lf.split("/")[0];
     leafN.set(lf,(leafN.get(lf)||0)+1); topN.set(tp,(topN.get(tp)||0)+1); venueN.set(best.e.venue,(venueN.get(best.e.venue)||0)+1);
   }
@@ -1573,10 +1595,10 @@ function renderForYou(){
   html += yourListHTML(yours);
   html += signupHTML();
   if (!list.length) return html;
-  html += `<div class="list" style="margin-top:18px">${list.map(r=>cardHTML(r.e, r)).join("")}</div>`;
+  html += `<div class="list" style="margin-top:18px">${grp(list, r=>r.e).map(r=>cardHTML(r.e, r)).join("")}</div>`;
   const far = (recCache.res.far||[]).filter(r=>!hidden.includes(r.e.id));
   if (far.length) html += `<section class="drive"><div class="resbar"><h3>Worth the drive · strong matches beyond ${esc(ui.dist)} miles</h3></div>
-    <div class="list">${far.map(r=>cardHTML(r.e, r)).join("")}</div></section>`;
+    <div class="list">${grp(far, r=>r.e).map(r=>cardHTML(r.e, r)).join("")}</div></section>`;
   if (!sawLogged){ sawLogged = true; logSaw(); }
   return html;
 }
