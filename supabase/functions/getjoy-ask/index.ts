@@ -9,7 +9,7 @@
 // the owner gets one email. As a guard against abuse, it stops answering for the day after $3 in one day, and allows
 // 30 searches an hour from one address.
 const MODEL = "claude-haiku-5-5";
-const PRICE = { in: 0.10, cacheWrite: 0.125, cacheRead: 0.01, out: 0.50 }; // USD per million tokens (prompts under 100K)
+const PRICE = { in: 0.10, cacheWrite: 0.125, cacheRead: 0.01, out: 0.50 }; // USD per million tokens, prompts up to 100K tokens
 const ALERT_EVERY = 25, DAILY_CAP = 3, PER_HOUR = 30;
 const FROM = "GetJoy <RecommendedEvents@getjoy.com>";
 const ORIGINS = [/^https:\/\/((beta|www)\.)?getjoy\.com$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
@@ -32,21 +32,26 @@ async function catalog() {
   const r = await fetch(SB + "/storage/v1/object/public/site/events.json");
   const j = await r.json();
   const now = Date.now(), lines: string[] = [], ids: string[] = [];
+  // Under 100K tokens (above that, Haiku costs five times as much; event lines run about 2 characters a token):
+  // the next 60 days (niche events only for the next 2 weeks), short numbers instead of the long ids, and either the
+  // event's related interests or its tags.
+  const md = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "numeric", day: "numeric" });
+  const hm = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
   for (const e of j.events || []) {
-    const end = e.end ? Date.parse(e.end) : Date.parse(e.start) + 3 * 3600e3;
+    const st = Date.parse(e.start), end = e.end ? Date.parse(e.end) : st + 3 * 3600e3;
     if (end < now) continue;
+    if (!e.movie && st > now + 60 * 864e5) continue;
+    if ((e.appeal ?? 2) < 2 && st > now + 14 * 864e5) continue;
     const s = new Date(e.start);
-    const when = e.movie ? "in theaters from " + fmtDay.format(s) : (e.timeKnown ? fmt.format(s) : fmtDay.format(s)) + (e.end && e.end.slice(0, 10) !== e.start.slice(0, 10) ? " to " + fmtDay.format(new Date(e.end)) : "");
+    const when = e.movie ? "in theaters from " + md.format(s) : md.format(s).replace(",", "") + (e.timeKnown ? " " + hm.format(s).replace(" ", "").toLowerCase() : "") + (e.end && e.end.slice(0, 10) !== e.start.slice(0, 10) ? " to " + md.format(new Date(e.end)).replace(",", "") : "");
     const price = e.free || e.priceMin === 0 ? "free" : e.priceMin != null ? "$" + Math.round(e.priceMin) : "";
-    const words = [...(e.tags || []), ...(e.about || [])].join(", ");
-    // Short numbers instead of the long event ids, and the start of the description only when there are no related
-    // interests yet, keep the whole catalog under 100K tokens (above that, Haiku costs five times as much).
+    const words = ((e.about && e.about.length ? e.about : e.tags) || []).slice(0, 6).join(", ");
     ids.push(e.id);
-    lines.push([String(ids.length), e.title, when, e.movie ? "theaters everywhere" : (e.venue + ", " + e.city), price, e.kids ? "kids ok" : "", words, (e.about || []).length ? "" : String(e.description || "").slice(0, 70)].filter(Boolean).join(" | "));
+    lines.push([String(ids.length), String(e.title).slice(0, 60), when, e.movie ? "theaters everywhere" : String(e.venue || "").slice(0, 28) + ", " + e.city, price, e.kids ? "kids" : "", words].filter(Boolean).join("|"));
   }
   // Stay well under 100K tokens (about 4 characters each): if the catalog grows, drop the events furthest out.
   let text = lines.join("\n");
-  while (text.length > 340000 && lines.length > 100) { lines.pop(); ids.pop(); text = lines.join("\n"); }
+  while (text.length > 185000 && lines.length > 100) { lines.pop(); ids.pop(); text = lines.join("\n"); }
   cat = { at: Date.now(), text, n: lines.length, ids };
   return cat;
 }
@@ -83,21 +88,23 @@ Deno.serve(async (req) => {
   const c = await catalog();
   const today = fmtDay.format(new Date());
   const system = [
-    { type: "text", text: "You help people find things to do on GetJoy, a local events site for Palo Alto and nearby (plus major events in San Jose and San Francisco). Below is every upcoming event, one per line: number | title | when | where | price | kids ok | tags and related interests | start of description.\n\n" + c.text, cache_control: { type: "ephemeral" } },
-    { type: "text", text: "Today is " + today + ". Read the person's request and choose the events from the list that best fit it: what they asked for, and things closely related that the same person would enjoy (e.g. for \"video games\": a Smash Bros tournament, a game music concert, an open gaming night, a vintage computer game demo). Respect any day, time, price, age or place in the request. Only use numbers from the list. Rank best first, at most 20. For each, give a short reason in plain words (under 12 words) that says why it fits this request, without repeating the title. Reply with JSON only: {\"understood\": \"<the request in a few plain words, e.g. 'video games and gaming'>\", \"picks\": [{\"n\": <number>, \"why\": \"<reason>\"}]}. If nothing fits, return an empty picks list. Never suggest buying products; only events from the list." },
+    { type: "text", text: "You help people find things to do on GetJoy, a local events site for Palo Alto and nearby (plus major events in San Jose and San Francisco). Below is every upcoming event, one per line: number|title|when|venue, city|price|kids (if good for kids)|related interests or tags.\n\n" + c.text, cache_control: { type: "ephemeral" } },
+    { type: "text", text: "Today is " + today + ". Read the person's request and choose the events from the list that best fit it: what they asked for, and things closely related that the same person would enjoy (e.g. for \"video games\": a Smash Bros tournament, a game music concert, an open gaming night, a vintage computer game demo). Respect any day, time, price, age or place in the request. Only use numbers from the list. Rank best first, at most 20. For each, give a short reason in plain words (under 12 words) that says why it fits this request, without repeating the title. Reply with one JSON object and nothing else, before or after it: {\"understood\": \"<the request in a few plain words, e.g. 'video games and gaming'>\", \"picks\": [{\"n\": <number>, \"why\": \"<reason>\"}]}. If nothing fits, return an empty picks list. Never suggest buying products; only events from the list." },
   ];
   const user = "Request: " + q + (near ? "\nThey are browsing near: " + near : "") + (dates ? "\nDates they have selected: " + dates : "");
   const ar = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY") || "", "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 900, system, messages: [{ role: "user", content: user }] }),
+    headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY") || Deno.env.get("Anthropic_API_Key") || "", "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 1200, thinking: { type: "disabled" }, system, messages: [{ role: "user", content: user }] }),
   });
   const aj = await ar.json().catch(() => ({}));
-  if (!ar.ok) { console.log("anthropic error", ar.status, JSON.stringify(aj).slice(0, 300)); return reply({ error: "ai unavailable" }, 502, h); }
+  if (!ar.ok) { console.log("anthropic error", ar.status, JSON.stringify(aj).slice(0, 300)); return reply({ error: "ai unavailable", dbg: b.debug === "gj-" + day ? aj : undefined }, 502, h); }
 
   // Cost of this call, added to the running totals.
   const us = aj.usage || {};
-  const cost = ((us.input_tokens || 0) * PRICE.in + (us.cache_creation_input_tokens || 0) * PRICE.cacheWrite + (us.cache_read_input_tokens || 0) * PRICE.cacheRead + (us.output_tokens || 0) * PRICE.out) / 1e6;
+  const promptTokens = (us.input_tokens || 0) + (us.cache_creation_input_tokens || 0) + (us.cache_read_input_tokens || 0);
+  const tier = promptTokens > 100000 ? 5 : 1; // prompts over 100K tokens pay five times the rate
+  const cost = tier * ((us.input_tokens || 0) * PRICE.in + (us.cache_creation_input_tokens || 0) * PRICE.cacheWrite + (us.cache_read_input_tokens || 0) * PRICE.cacheRead + (us.output_tokens || 0) * PRICE.out) / 1e6;
   u.total = (u.total || 0) + cost; u.calls = (u.calls || 0) + 1;
   u.days = u.days || {}; u.days[day] = { cost: (u.days[day]?.cost || 0) + cost, calls: (u.days[day]?.calls || 0) + 1 };
   for (const k of Object.keys(u.days)) if (k < new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)) delete u.days[k];
@@ -115,8 +122,15 @@ Deno.serve(async (req) => {
 
   const text = (aj.content || []).map((x: any) => x.text || "").join("");
   let out: any = {};
-  try { out = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { out = {}; }
+  // Use the last complete answer, in case the model corrected itself partway through.
+  for (const start of [text.lastIndexOf('{"understood"'), text.indexOf("{")]) {
+    if (start < 0) continue;
+    let depth = 0, end = -1;
+    for (let i = start; i < text.length; i++) { if (text[i] === "{") depth++; else if (text[i] === "}" && --depth === 0) { end = i; break; } }
+    try { out = JSON.parse(text.slice(start, end + 1)); break; } catch { out = {}; }
+  }
   const picks = (Array.isArray(out.picks) ? out.picks : []).map((p: any) => ({ id: c.ids[(+p?.n || 0) - 1], why: String(p?.why || "").slice(0, 120) }))
     .filter((p: any) => p.id).slice(0, 20);
-  return reply({ understood: String(out.understood || "").slice(0, 120), picks }, 200, h);
+  const dbg = b.debug === "gj-" + day ? { usage: us, cost, lines: c.n, chars: c.text.length, raw: text.slice(0, 600), stop: aj.stop_reason } : undefined;
+  return reply({ understood: String(out.understood || "").slice(0, 120), picks, dbg }, 200, h);
 });
