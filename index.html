@@ -2009,16 +2009,31 @@ function funMatches(text){
   for (const [re, path, sy] of FUN_WORDS){ if (!re.test(t) || !NODES.has(path) || seen.has(path)) continue; seen.add(path); out.push({path, sy}); if (out.length >= 8) break; }
   return out;
 }
-// A dozen real upcoming events with photos, one per subcategory and at most two per big category, from the better-liked ones.
+/* A dozen real upcoming events with photos for "What sounds fun?". First one from each of the main kinds of outing
+   (FUN_KINDS), so every visitor has something that fits whatever they're into; then the rest from the better-liked
+   subcategories, at most two per big category. Within a kind, one of its four most popular events, at random.
+   A big new movie can be the film tile. */
+const FUN_KINDS = [["comedy"],["sports-events"],["music"],["arts-culture/theater","arts-culture/dance"],["arts-culture/film"],["outdoors"],
+  ["family"],["food-drink"],["arts-culture/museums"],["markets"],["talks-classes"],["hobbies","rec-sports"]];
 function funTiles(){
-  const r = range("coming-up"), list = EVENTS.filter(e=>!isOver(e) && inRange(e,r) && inCity(e) && e.image && !e.movie && (e.appeal||2) >= 2 && !["business","faith"].includes(e.paths[0].split("/")[0]));
-  const bySub = new Map(); for (const e of list){ const k = e.paths[0]; (bySub.get(k) || bySub.set(k, []).get(k)).push(e); }
-  const subs = [...bySub.entries()].map(([k, evs])=>{ evs.sort((a,b)=>(b.pop||0)-(a.pop||0)); const top = evs.slice(0,4); return {k, top:k.split("/")[0], e:top[Math.floor(Math.random()*top.length)], w:(top[0].pop||0) + Math.random()*0.8}; })
-    .sort((a,b)=>b.w-a.w);
-  const out = [], perTop = new Map();
-  for (const x of subs){ if (out.length >= 12) break; const n = perTop.get(x.top)||0; if (n >= 2) continue; perTop.set(x.top, n+1); out.push(x.e); }
+  const r = range("coming-up"), list = EVENTS.filter(e=>!isOver(e) && inRange(e,r) && inCity(e) && e.image && (e.appeal||2) >= 2 && !["business","faith"].includes(e.paths[0].split("/")[0]));
+  const under = (e, k) => e.paths.some(p=>p===k || p.startsWith(k+"/"));
+  const pick = evs => { evs.sort((a,b)=>(b.pop||0)-(a.pop||0)); const top = evs.slice(0,4); return top[Math.floor(Math.random()*top.length)]; };
+  const out = [], used = new Set(), perTop = new Map();
+  const take = e => { out.push(e); used.add(e.id); const t = e.paths[0].split("/")[0]; perTop.set(t, (perTop.get(t)||0)+1); };
+  for (const kind of FUN_KINDS){
+    // An event counts for a kind by its main category (a holiday fair filed under Family stays a Family tile);
+    // only if nothing is filed there, by any of its categories.
+    const ok = e => !used.has(e.id) && (!e.movie || kind.includes("arts-culture/film"));
+    let evs = list.filter(e=>ok(e) && kind.some(k=>e.paths[0]===k || e.paths[0].startsWith(k+"/")));
+    if (!evs.length) evs = list.filter(e=>ok(e) && kind.some(k=>under(e, k)));
+    if (evs.length) take(pick(evs));
+  }
+  const bySub = new Map(); for (const e of list){ if (used.has(e.id) || e.movie) continue; const k = e.paths[0]; (bySub.get(k) || bySub.set(k, []).get(k)).push(e); }
+  const subs = [...bySub.entries()].map(([k, evs])=>({k, top:k.split("/")[0], evs, w:(Math.max(...evs.map(e=>e.pop||0))) + Math.random()*0.8})).sort((a,b)=>b.w-a.w);
+  for (const x of subs){ if (out.length >= 12) break; if ((perTop.get(x.top)||0) >= 2) continue; take(pick(x.evs)); }
   for (let i=out.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [out[i], out[j]] = [out[j], out[i]]; }
-  return out;
+  return out.slice(0,12);
 }
 function maybeFun(){
   if (!FUN || funShown || !CAT || TEST || ui.view!=="browse" || ui.src || store.get("funDone", 0) || document.querySelector(".sheet")) return;
