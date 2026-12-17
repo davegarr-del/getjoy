@@ -312,7 +312,9 @@ label.lbl input.myname{margin-left:8px;width:auto}
 .sheet{position:fixed;inset:0;z-index:40;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .sheet .box{background:#fff;border-radius:var(--r-lg);padding:20px;width:min(460px,100%);display:grid;gap:12px;box-shadow:var(--shadow-pop)}
 .sheet.fun{align-items:center}
-.sheet.fun .box{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto}
+.sheet.fun .box{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;position:relative}
+.sheet.fun .box>.x{position:absolute;top:8px;right:10px;border:0;background:transparent;color:var(--joy-ink-2);font-size:18px;line-height:1;padding:8px;cursor:pointer;border-radius:50%}
+.sheet.fun .box>.x:hover{background:var(--joy-cream)}
 .sheet.fun h3{font-size:22px;margin:0;font-family:var(--font-display)}
 .sheet.fun .sub{margin:-6px 0 0}
 .fun-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -2043,17 +2045,17 @@ function maybeFun(){
 function funSheet(){
   const tiles = funTiles(); if (tiles.length < 4) return;
   const s = document.createElement("div"); s.className = "sheet fun"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true"); s.setAttribute("aria-labelledby","funH");
-  s.innerHTML = `<div class="box"><h3 id="funH">What sounds fun?</h3><p class="sub">Tap anything that looks good. Your picks start fitting you right away.</p>
+  s.innerHTML = `<div class="box"><button type="button" class="x" id="funX" aria-label="Close">✕</button><h3 id="funH">What sounds fun?</h3><p class="sub">Tap things that look good, and we'll recommend things you'll enjoy.</p>
     <div class="fun-grid">${tiles.map(e=>`<button type="button" class="fun-tile" data-fun="${esc(e.id)}" aria-pressed="false"><b aria-hidden="true">${icon(e)}</b><img src="${esc(e.image)}" alt="" decoding="async"${Array.isArray(e.focus) && e.focus.length===2 ? ` style="object-position:${+e.focus[0]||50}% ${+e.focus[1]||40}%"` : ""} onerror="this.remove()"><span>${esc(e.title)}</span><i aria-hidden="true">✓</i></button>`).join("")}</div>
     <label class="lbl" for="funIn">Anything else you're into? <small>(optional)</small></label>
     <input id="funIn" maxlength="200" autocomplete="off" placeholder="e.g. jazz, clean comedy, things for kids" value="${esc(funText)}">
-    <div class="actions"><button class="btn primary" id="funGo">Show my picks</button><button class="btn" id="funSkip">Skip</button></div></div>`;
+    <div class="actions"><button class="btn primary" id="funGo">Show recommendations</button><button class="btn" id="funSkip">Skip</button></div></div>`;
   document.body.appendChild(s);
   const close = () => { s.remove(); store.set("funDone", 1); };
   s.addEventListener("click", ev=>{
     const t = ev.target.closest(".fun-tile");
     if (t){ t.setAttribute("aria-pressed", t.getAttribute("aria-pressed")==="true" ? "false" : "true"); return; }
-    if (ev.target.id==="funSkip" || ev.target===s){ close(); return; }
+    if (ev.target.id==="funSkip" || ev.target.id==="funX" || ev.target===s){ close(); return; }
     if (ev.target.id==="funGo"){
       const picked = [...s.querySelectorAll('.fun-tile[aria-pressed="true"]')].map(b=>BYID.get(b.dataset.fun)).filter(Boolean);
       const text = s.querySelector("#funIn").value.trim().replace(/\s+/g," ").slice(0,200);
