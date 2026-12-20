@@ -2045,7 +2045,7 @@ function maybeFun(){
 function funSheet(){
   const tiles = funTiles(); if (tiles.length < 4) return;
   const s = document.createElement("div"); s.className = "sheet fun"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true"); s.setAttribute("aria-labelledby","funH");
-  s.innerHTML = `<div class="box"><button type="button" class="x" id="funX" aria-label="Close">✕</button><h3 id="funH">What sounds fun?</h3><p class="sub">Tap things that look good, and we'll recommend things you'll enjoy.</p>
+  s.innerHTML = `<div class="box"><button type="button" class="x" id="funX" aria-label="Close">✕</button><h3 id="funH">What sounds fun?</h3><p class="sub">Tap events that look good, and we'll recommend things you'll enjoy.</p>
     <div class="fun-grid">${tiles.map(e=>`<button type="button" class="fun-tile" data-fun="${esc(e.id)}" aria-pressed="false"><b aria-hidden="true">${icon(e)}</b><img src="${esc(e.image)}" alt="" decoding="async"${Array.isArray(e.focus) && e.focus.length===2 ? ` style="object-position:${+e.focus[0]||50}% ${+e.focus[1]||40}%"` : ""} onerror="this.remove()"><span>${esc(e.title)}</span><i aria-hidden="true">✓</i></button>`).join("")}</div>
     <label class="lbl" for="funIn">Anything else you're into? <small>(optional)</small></label>
     <input id="funIn" maxlength="200" autocomplete="off" placeholder="e.g. jazz, clean comedy, things for kids" value="${esc(funText)}">
