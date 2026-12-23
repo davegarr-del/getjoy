@@ -2027,12 +2027,11 @@ const FUN_CATS = [
   {label:"Books", paths:["arts-culture/books"]},
   {label:"Museums", paths:["arts-culture/museums"]},
   {label:"Hockey", paths:["sports-events/hockey"]},
-  {label:"Dance", paths:["arts-culture/dance"]},
+  {label:"Dance", paths:["arts-culture/dance"], prefer:["ballet"]},   // prefer a ballet photo (more compelling / clearly "dance")
   {label:"Talks", paths:["talks-classes/lectures","talks-classes"]},
   {label:"Film", paths:["arts-culture/film"], film:true},
   {label:"Workshops", paths:["talks-classes/workshops"]},
   {label:"Family", paths:["family"]},
-  {label:"Markets", paths:["markets"]},
   {label:"Outdoors", paths:["outdoors"]},
   {label:"Food & drink", paths:["food-drink"]}
 ];
@@ -2062,6 +2061,11 @@ function funCatTiles(cats, pool){
     let cands = pool.filter(e=>okBase(e) && (cat.paths.some(k=>prim(e,k)) || (cat.film && e.movie)));
     if (!cands.length) cands = pool.filter(e=>okBase(e) && (cat.paths.some(k=>under(e,k)) || (cat.film && e.movie)));
     if (!cands.length) continue;
+    if (cat.prefer){   // within the category, favor events matching a keyword (e.g. Dance -> ballet), else fall back to all
+      const txt = e => (e.title+" "+(e.tags||[]).join(" ")+" "+(e.style||[]).join(" ")).toLowerCase();
+      const pref = cands.filter(e=>cat.prefer.some(w=>txt(e).includes(w)));
+      if (pref.length) cands = pref;
+    }
     cands.sort((a,b)=>(b.pop||0)-(a.pop||0));
     const e = cands[0]; used.add(e.id); usedImg.add(e.image); out.push({e, label:cat.label, music:!!cat.music});
   }
