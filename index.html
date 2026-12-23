@@ -318,6 +318,7 @@ label.lbl input.myname{margin-left:8px;width:auto}
 .sheet.fun h3{font-size:22px;margin:0;font-family:var(--font-display)}
 .sheet.fun .sub{margin:-6px 0 0}
 .fun-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.fun-grid.genres{grid-template-columns:repeat(3,1fr)}
 @media (max-width:560px){.fun-grid{grid-template-columns:repeat(3,1fr)}}
 .ph img.nf{object-position:50% 40%}
 .fun-tile{position:relative;display:block;padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;background:#f3f1ee;aspect-ratio:1/1;cursor:pointer;text-align:left}
@@ -2021,16 +2022,18 @@ const FUN_KINDS = [["comedy"],["sports-events"],["music"],["arts-culture/theater
 const FUN_CATS = [
   {label:"Comedy", paths:["comedy"]},
   {label:"Theater", paths:["arts-culture/theater"]},
-  {label:"Music", paths:["music"], music:true},
+  {label:"Music", paths:["music"], music:true, exclude:["music/classical"]},   // classical isn't the face of "music"; the genre picker still covers it
   {label:"Basketball", paths:["sports-events/basketball"]},
   {label:"Books", paths:["arts-culture/books"]},
   {label:"Museums", paths:["arts-culture/museums"]},
   {label:"Hockey", paths:["sports-events/hockey"]},
+  {label:"Volleyball", paths:["sports-events/volleyball"]},
   {label:"Dance", paths:["arts-culture/dance"]},
   {label:"Talks", paths:["talks-classes/lectures","talks-classes"]},
   {label:"Film", paths:["arts-culture/film"], film:true},
   {label:"Workshops", paths:["talks-classes/workshops"]},
   {label:"Family", paths:["family"]},
+  {label:"Markets", paths:["markets"]},
   {label:"Outdoors", paths:["outdoors"]},
   {label:"Food & drink", paths:["food-drink"]}
 ];
@@ -2039,7 +2042,7 @@ const FUN_GENRES = [
   {label:"Jazz", paths:["music/jazz-blues"]},
   {label:"Classical", paths:["music/classical"]},
   {label:"Pop & hip-hop", paths:["music/pop-hiphop"]},
-  {label:"Latin", paths:["music/latin-world"]},
+  {label:"Latin & world", paths:["music/latin-world"]},
   {label:"Electronic", paths:["music/electronic"]}
 ];
 // Upcoming events good enough to feature in the overlay. No distance filter: the picker learns what the visitor
@@ -2051,10 +2054,14 @@ function funPool(){
 // One tile per category, backed by that category's single most popular upcoming event (its photo). Each event, and
 // each photo, used at most once (so two categories never show the same image).
 function funCatTiles(cats, pool){
+  const prim = (e, k) => e.paths[0]===k || e.paths[0].startsWith(k+"/");
   const under = (e, k) => e.paths.some(p=>p===k || p.startsWith(k+"/"));
   const used = new Set(), usedImg = new Set(), out = [];
   for (const cat of cats){
-    const cands = pool.filter(e=>!used.has(e.id) && !usedImg.has(e.image) && (cat.film || !e.movie) && (cat.paths.some(k=>under(e,k)) || (cat.film && e.movie)));
+    const okBase = e => !used.has(e.id) && !usedImg.has(e.image) && (cat.film || !e.movie) && !(cat.exclude && cat.exclude.some(x=>under(e,x)));
+    // Prefer an event whose MAIN category is this one (so Jazz shows a jazz act, not a rock band cross-filed under blues); fall back to any event filed under it.
+    let cands = pool.filter(e=>okBase(e) && (cat.paths.some(k=>prim(e,k)) || (cat.film && e.movie)));
+    if (!cands.length) cands = pool.filter(e=>okBase(e) && (cat.paths.some(k=>under(e,k)) || (cat.film && e.movie)));
     if (!cands.length) continue;
     cands.sort((a,b)=>(b.pop||0)-(a.pop||0));
     const e = cands[0]; used.add(e.id); usedImg.add(e.image); out.push({e, label:cat.label, music:!!cat.music});
@@ -2115,7 +2122,7 @@ function funSheet(){
 function funGenreSheet(picked, text, genres){
   const s = document.createElement("div"); s.className = "sheet fun"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true"); s.setAttribute("aria-labelledby","funH2");
   s.innerHTML = `<div class="box"><button type="button" class="x" id="funX2" aria-label="Close">✕</button><h3 id="funH2">What kind of music?</h3><p class="sub">Tap the genres you like.</p>
-    <div class="fun-grid">${genres.map(funTileHTML).join("")}</div>
+    <div class="fun-grid genres">${genres.map(funTileHTML).join("")}</div>
     <div class="actions"><button class="btn primary" id="funGo2">See my picks</button><button class="btn" id="funSkip2">Skip</button></div></div>`;
   document.body.appendChild(s);
   s.addEventListener("click", ev=>{
