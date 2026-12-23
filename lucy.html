@@ -95,7 +95,7 @@
       <div class="sub" id="subLine">Tap the one you want</div>
       <div class="lineup" id="lineup"></div>
       <a class="golink" id="goLink">See it on Apple →</a>
-      <div class="foot2">With all my love — Dad ❤️</div>
+      <div class="foot2">Love, Mom and Dad ❤️</div>
       <a class="backlink" id="backLink" href="/">← Back to GetJoy</a>
     </div>
   </section>
@@ -191,6 +191,7 @@
         else if(appleFired){ c.z=3; }            // retire regular signs once apple.com arrives
         else { var nc=nextChip(); if(nc){ c.t=nc.t;c.c=nc.c;c.x=nc.x;c.y=nc.y;c.z=1; } else { c.z=3; } }
       }
+      if(appleFired && !c.apple) continue;   // once apple.com is shown, no other URLs appear
       var zx=CX+c.x/c.z, zy=CY+c.y/c.z, fs=Math.min(94,(c.apple?30:22)/c.z);
       var al2=Math.max(0,Math.min(1,(1-c.z)*2.2)) * (c.z<0.14?Math.max(0,c.z/0.14):1);
       if(al2<=0.01) continue;
@@ -256,14 +257,9 @@
   }
   var chosen=false;
   function choose(p, card){
-    document.querySelectorAll(".mbcard").forEach(function(c){ c.classList.remove("sel"); c.classList.add("dim"); });
-    card.classList.remove("dim"); card.classList.add("sel");
-    $("#subLine").innerHTML = "The <b>"+p.name+"</b> it is. 🎉 Consider it done.";
-    var gl=$("#goLink"); gl.href=p.url; gl.target="_blank"; gl.rel="noopener";
-    gl.textContent="See the "+p.name+" on Apple →"; gl.classList.add("show");
-    $("#backLink").classList.add("show");
-    burst(160);
-    chosen=true;
+    // take her straight to the Apple page in the same window; the Back button returns to these choices
+    try{ sessionStorage.setItem("giftAtChoices","1"); }catch(e){}
+    window.location.href = p.url;
   }
   function enterReveal(){
     show("reveal"); buildReveal(); burst(220);
@@ -298,8 +294,11 @@
     chosen=false; builtReveal=false; $("#flurry").innerHTML=""; $("#lineup").innerHTML="";
     $("#subLine").innerHTML="Tap the one you want";
     var gl=$("#goLink"); gl.classList.remove("show"); $("#backLink").classList.remove("show");
+    try{ sessionStorage.removeItem("giftAtChoices"); }catch(e){}
     show("start");
   });
+  // If she hit Back from Apple (and the page fully reloaded), drop her straight at the choices
+  try{ if(sessionStorage.getItem("giftAtChoices")==="1"){ show("reveal"); buildReveal(); } }catch(e){}
   resize(); csize();
 })();
 </script>
