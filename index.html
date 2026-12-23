@@ -323,7 +323,7 @@ label.lbl input.myname{margin-left:8px;width:auto}
 .fun-tile{position:relative;display:block;padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;background:#f3f1ee;aspect-ratio:1/1;cursor:pointer;text-align:left}
 .fun-tile b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:30px;font-size:34px}
 .fun-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.fun-tile span{position:absolute;left:0;right:0;bottom:0;padding:18px 7px 6px;font-size:12px;line-height:1.2;font-weight:600;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.78));display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-height:60px}
+.fun-tile span{position:absolute;left:0;right:0;bottom:0;padding:18px 7px 6px;font-size:12px;line-height:1.2;font-weight:600;color:#fff;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.4) 40%,rgba(0,0,0,.9));display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-height:60px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .fun-tile i{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:var(--joy-orange);color:#fff;font-style:normal;font-weight:700;display:none;align-items:center;justify-content:center;font-size:14px}
 .fun-tile[aria-pressed="true"]{border-color:var(--joy-orange)}
 .fun-tile[aria-pressed="true"] i{display:flex}
@@ -2017,25 +2017,65 @@ function funMatches(text){
    A big new movie can be the film tile. */
 const FUN_KINDS = [["comedy"],["sports-events"],["music"],["arts-culture/theater","arts-culture/dance"],["arts-culture/film"],["outdoors"],
   ["family"],["food-drink"],["arts-culture/museums"],["markets"],["talks-classes"],["hobbies","rec-sports"]];
-function funTiles(){
-  const r = range("coming-up"), list = EVENTS.filter(e=>!isOver(e) && inRange(e,r) && inCity(e) && e.image && (e.appeal||2) >= 2 && !["business","faith"].includes(e.paths[0].split("/")[0]));
+// The overlay shows one tile per category (not per event). Music is a single tile that opens a genre picker.
+const FUN_CATS = [
+  {label:"Comedy", paths:["comedy"]},
+  {label:"Theater", paths:["arts-culture/theater"]},
+  {label:"Music", paths:["music"], music:true},
+  {label:"Basketball", paths:["sports-events/basketball"]},
+  {label:"Books", paths:["arts-culture/books"]},
+  {label:"Museums", paths:["arts-culture/museums"]},
+  {label:"Hockey", paths:["sports-events/hockey"]},
+  {label:"Dance", paths:["arts-culture/dance"]},
+  {label:"Talks", paths:["talks-classes/lectures","talks-classes"]},
+  {label:"Film", paths:["arts-culture/film"], film:true},
+  {label:"Workshops", paths:["talks-classes/workshops"]},
+  {label:"Family", paths:["family"]},
+  {label:"Outdoors", paths:["outdoors"]},
+  {label:"Food & drink", paths:["food-drink"]}
+];
+const FUN_GENRES = [
+  {label:"Rock", paths:["music/rock-indie"]},
+  {label:"Jazz", paths:["music/jazz-blues"]},
+  {label:"Classical", paths:["music/classical"]},
+  {label:"Pop & hip-hop", paths:["music/pop-hiphop"]},
+  {label:"Latin", paths:["music/latin-world"]},
+  {label:"Electronic", paths:["music/electronic"]}
+];
+// Upcoming events good enough to feature in the overlay. No distance filter: the picker learns what the visitor
+// likes, so every category should appear region-wide (including the marquee San Jose / SF draws).
+function funPool(){
+  const r = range("coming-up");
+  return EVENTS.filter(e=>!isOver(e) && inRange(e,r) && e.image && (e.appeal||2) >= 2 && !["business","faith"].includes(e.paths[0].split("/")[0]));
+}
+// One tile per category, backed by that category's single most popular upcoming event (its photo). Each event, and
+// each photo, used at most once (so two categories never show the same image).
+function funCatTiles(cats, pool){
   const under = (e, k) => e.paths.some(p=>p===k || p.startsWith(k+"/"));
-  const pick = evs => { evs.sort((a,b)=>(b.pop||0)-(a.pop||0)); const top = evs.slice(0,4); return top[Math.floor(Math.random()*top.length)]; };
-  const out = [], used = new Set(), perTop = new Map();
-  const take = e => { out.push(e); used.add(e.id); const t = e.paths[0].split("/")[0]; perTop.set(t, (perTop.get(t)||0)+1); };
-  for (const kind of FUN_KINDS){
-    // An event counts for a kind by its main category (a holiday fair filed under Family stays a Family tile);
-    // only if nothing is filed there, by any of its categories.
-    const ok = e => !used.has(e.id) && (!e.movie || kind.includes("arts-culture/film"));
-    let evs = list.filter(e=>ok(e) && kind.some(k=>e.paths[0]===k || e.paths[0].startsWith(k+"/")));
-    if (!evs.length) evs = list.filter(e=>ok(e) && kind.some(k=>under(e, k)));
-    if (evs.length) take(pick(evs));
+  const used = new Set(), usedImg = new Set(), out = [];
+  for (const cat of cats){
+    const cands = pool.filter(e=>!used.has(e.id) && !usedImg.has(e.image) && (cat.film || !e.movie) && (cat.paths.some(k=>under(e,k)) || (cat.film && e.movie)));
+    if (!cands.length) continue;
+    cands.sort((a,b)=>(b.pop||0)-(a.pop||0));
+    const e = cands[0]; used.add(e.id); usedImg.add(e.image); out.push({e, label:cat.label, music:!!cat.music});
   }
-  const bySub = new Map(); for (const e of list){ if (used.has(e.id) || e.movie) continue; const k = e.paths[0]; (bySub.get(k) || bySub.set(k, []).get(k)).push(e); }
-  const subs = [...bySub.entries()].map(([k, evs])=>({k, top:k.split("/")[0], evs, w:(Math.max(...evs.map(e=>e.pop||0))) + Math.random()*0.8})).sort((a,b)=>b.w-a.w);
-  for (const x of subs){ if (out.length >= 12) break; if ((perTop.get(x.top)||0) >= 2) continue; take(pick(x.evs)); }
-  for (let i=out.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [out[i], out[j]] = [out[j], out[i]]; }
-  return out.slice(0,12);
+  return out;
+}
+function funTileHTML(t){
+  const e = t.e;
+  return `<button type="button" class="fun-tile" data-fun="${esc(e.id)}"${t.music ? ' data-music="1"' : ''} aria-pressed="false" aria-label="${esc(t.label)}"><b aria-hidden="true">${icon(e)}</b><img src="${esc(e.image)}" alt="" decoding="async"${Array.isArray(e.focus) && e.focus.length===2 ? ` style="object-position:${+e.focus[0]||50}% ${+e.focus[1]||40}%"` : ""} onerror="this.remove()"><span>${esc(t.label)}</span><i aria-hidden="true">✓</i></button>`;
+}
+// Record the visitor's answers and jump to Recommended for You. extra = top-level category paths to log as a general interest (e.g. "music" when they tapped Music but skipped the genres).
+function finishFun(picked, text, extra){
+  log = log.filter(x=>x.a!=="fun" && x.a!=="funq");
+  for (const e of picked) record("fun", e);
+  let i = 0;
+  funMatches(text).forEach(m=>record("funq", null, {k:m.path, e:"funq-"+(i++), f:{p:[m.path], sy:m.sy}}));
+  (extra||[]).forEach(p=>record("funq", null, {k:p, e:"funq-"+(i++), f:{p:[p]}}));
+  funText = text; store.set("funText", funText); scheduleSync();
+  store.set("funDone", 1); navSeq++; orderMemo.clear(); recCache = null; yoursCache = null;
+  if (picked.length || text || (extra && extra.length)){ toast("Got it. Here are your picks."); go({view:"for-you"}); }
+  else render();
 }
 function maybeFun(){
   if (!FUN || funShown || !CAT || TEST || ui.view!=="browse" || ui.src || store.get("funDone", 0) || document.querySelector(".sheet")) return;
@@ -2043,10 +2083,12 @@ function maybeFun(){
   funShown = true; setTimeout(()=>{ if (ui.view==="browse" && !document.querySelector(".sheet")) funSheet(); }, 700);
 }
 function funSheet(){
-  const tiles = funTiles(); if (tiles.length < 4) return;
+  const pool = funPool();
+  const tiles = funCatTiles(FUN_CATS, pool); if (tiles.length < 4) return;
+  const genres = funCatTiles(FUN_GENRES, pool);
   const s = document.createElement("div"); s.className = "sheet fun"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true"); s.setAttribute("aria-labelledby","funH");
-  s.innerHTML = `<div class="box"><button type="button" class="x" id="funX" aria-label="Close">✕</button><h3 id="funH">What sounds fun?</h3><p class="sub">Tap events that look good, and we'll recommend things you'll enjoy.</p>
-    <div class="fun-grid">${tiles.map(e=>`<button type="button" class="fun-tile" data-fun="${esc(e.id)}" aria-pressed="false"><b aria-hidden="true">${icon(e)}</b><img src="${esc(e.image)}" alt="" decoding="async"${Array.isArray(e.focus) && e.focus.length===2 ? ` style="object-position:${+e.focus[0]||50}% ${+e.focus[1]||40}%"` : ""} onerror="this.remove()"><span>${esc(e.title)}</span><i aria-hidden="true">✓</i></button>`).join("")}</div>
+  s.innerHTML = `<div class="box"><button type="button" class="x" id="funX" aria-label="Close">✕</button><h3 id="funH">What sounds fun?</h3><p class="sub">Tap things you're into, and we'll recommend events you'll enjoy.</p>
+    <div class="fun-grid">${tiles.map(funTileHTML).join("")}</div>
     <label class="lbl" for="funIn">Anything else you're into? <small>(optional)</small></label>
     <input id="funIn" maxlength="200" autocomplete="off" placeholder="e.g. jazz, clean comedy, things for kids" value="${esc(funText)}">
     <div class="actions"><button class="btn primary" id="funGo">Show recommendations</button><button class="btn" id="funSkip">Skip</button></div></div>`;
@@ -2057,21 +2099,35 @@ function funSheet(){
     if (t){ t.setAttribute("aria-pressed", t.getAttribute("aria-pressed")==="true" ? "false" : "true"); return; }
     if (ev.target.id==="funSkip" || ev.target.id==="funX" || ev.target===s){ close(); return; }
     if (ev.target.id==="funGo"){
-      const picked = [...s.querySelectorAll('.fun-tile[aria-pressed="true"]')].map(b=>BYID.get(b.dataset.fun)).filter(Boolean);
+      const tapped = [...s.querySelectorAll('.fun-tile[aria-pressed="true"]')];
+      const picked = tapped.filter(b=>b.dataset.music!=="1").map(b=>BYID.get(b.dataset.fun)).filter(Boolean);
+      const musicPicked = tapped.some(b=>b.dataset.music==="1");
       const text = s.querySelector("#funIn").value.trim().replace(/\s+/g," ").slice(0,200);
-      // Answering again replaces the earlier answers.
-      log = log.filter(x=>x.a!=="fun" && x.a!=="funq");
-      for (const e of picked) record("fun", e);
-      funMatches(text).forEach((m,i)=>record("funq", null, {k:m.path, e:"funq-"+i, f:{p:[m.path], sy:m.sy}}));
-      funText = text; store.set("funText", funText); scheduleSync();
-      close(); navSeq++; orderMemo.clear(); recCache = null; yoursCache = null;
-      // Answers go straight to Recommended for You, the view built around the visitor; Best match on the home page
-      // deliberately keeps popularity first. Skipping (nothing picked or typed) just closes the panel.
-      if (picked.length || text){ toast("Got it. Here are your picks."); go({view:"for-you"}); }
-      else render();
+      // Music opens a genre picker before the picks; everything else goes straight to recommendations.
+      if (musicPicked && genres.length){ s.remove(); funGenreSheet(picked, text, genres); return; }
+      close(); finishFun(picked, text, musicPicked ? ["music"] : []);
     }
   });
   s.addEventListener("keydown", ev=>{ if (ev.key==="Escape") close(); if (ev.key==="Enter" && ev.target.id==="funIn"){ ev.preventDefault(); s.querySelector("#funGo").click(); } });
+  setTimeout(()=>s.querySelector(".fun-tile")?.focus(), 50);
+}
+// Second screen, shown only when the visitor tapped Music on the first screen: pick genres, then see events.
+function funGenreSheet(picked, text, genres){
+  const s = document.createElement("div"); s.className = "sheet fun"; s.setAttribute("role","dialog"); s.setAttribute("aria-modal","true"); s.setAttribute("aria-labelledby","funH2");
+  s.innerHTML = `<div class="box"><button type="button" class="x" id="funX2" aria-label="Close">✕</button><h3 id="funH2">What kind of music?</h3><p class="sub">Tap the genres you like.</p>
+    <div class="fun-grid">${genres.map(funTileHTML).join("")}</div>
+    <div class="actions"><button class="btn primary" id="funGo2">See my picks</button><button class="btn" id="funSkip2">Skip</button></div></div>`;
+  document.body.appendChild(s);
+  s.addEventListener("click", ev=>{
+    const t = ev.target.closest(".fun-tile");
+    if (t){ t.setAttribute("aria-pressed", t.getAttribute("aria-pressed")==="true" ? "false" : "true"); return; }
+    if (ev.target.id==="funSkip2" || ev.target.id==="funX2" || ev.target===s){ s.remove(); finishFun(picked, text, ["music"]); return; }
+    if (ev.target.id==="funGo2"){
+      const g = [...s.querySelectorAll('.fun-tile[aria-pressed="true"]')].map(b=>BYID.get(b.dataset.fun)).filter(Boolean);
+      s.remove(); finishFun(picked.concat(g), text, g.length ? [] : ["music"]);
+    }
+  });
+  s.addEventListener("keydown", ev=>{ if (ev.key==="Escape"){ s.remove(); finishFun(picked, text, ["music"]); } });
   setTimeout(()=>s.querySelector(".fun-tile")?.focus(), 50);
 }
 addEventListener("click", ev=>{ if (ev.target.closest && ev.target.closest("#funAgain")){ funShown = true; funSheet(); } });
