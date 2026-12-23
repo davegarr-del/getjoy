@@ -43,11 +43,11 @@
   .sub{font-size:clamp(15px,3.6vw,19px);color:#44506a;margin:12px 0 6px;font-weight:500}
   .pickhint{font-size:14px;color:#8a93a8;margin-bottom:14px;font-weight:600;letter-spacing:.02em}
   .lineup{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:6px 0 18px}
-  .mbcard{width:150px;border-radius:18px;padding:14px 12px 12px;background:rgba(255,255,255,.72);border:2px solid rgba(255,255,255,.9);box-shadow:0 14px 30px rgba(40,60,110,.14);cursor:pointer;transition:transform .25s ease,box-shadow .25s,border-color .25s,opacity .3s;opacity:0;transform:translateY(24px) scale(.6) rotate(var(--r,0deg))}
+  .mbcard{width:190px;border-radius:20px;padding:16px 14px 14px;background:rgba(255,255,255,.72);border:2px solid rgba(255,255,255,.9);box-shadow:0 14px 30px rgba(40,60,110,.14);cursor:pointer;transition:transform .25s ease,box-shadow .25s,border-color .25s,opacity .3s;opacity:0;transform:translateY(24px) scale(.6) rotate(var(--r,0deg))}
   .mbcard.in{opacity:1;transform:none}
   .mbcard:hover{transform:translateY(-8px) scale(1.04)}
-  .mbcard svg{width:118px;height:auto;display:block;margin:0 auto 8px;filter:drop-shadow(0 8px 12px rgba(30,45,90,.18))}
-  .mbname{font-weight:800;font-size:15px}
+  .mbcard svg{width:150px;height:auto;display:block;margin:0 auto 10px;filter:drop-shadow(0 8px 12px rgba(30,45,90,.18))}
+  .mbname{font-weight:800;font-size:16px}
   .mbsz{font-size:12px;color:#7a86a0;font-weight:600;margin-top:2px}
   .mbcard.sel{border-color:#ff7a3c;box-shadow:0 18px 40px rgba(255,120,60,.3);transform:translateY(-10px) scale(1.07)}
   .mbcard.dim{opacity:.38;filter:grayscale(.3)}
@@ -61,7 +61,7 @@
   .foot2{margin-top:20px;font-size:14px;color:#7a8299;z-index:3}
   .replay{position:absolute;top:16px;right:18px;z-index:5;font-size:13px;background:rgba(255,255,255,.7);border:1px solid rgba(0,0,0,.08);border-radius:999px;padding:7px 14px;cursor:pointer;color:#4a5578}
   #confetti{position:absolute;inset:0;pointer-events:none;z-index:4}
-  @media(max-width:520px){.mbcard{width:132px}.lineup{gap:10px}}
+  @media(max-width:520px){.mbcard{width:150px}.mbcard svg{width:120px}.lineup{gap:12px}}
 </style>
 </head>
 <body>
@@ -92,8 +92,7 @@
     <div class="replay" id="replayBtn">↻ replay</div>
     <div class="revealwrap">
       <div class="hi" id="hiLine">Merry Christmas, Lucy! 🎄</div>
-      <div class="sub" id="subLine">Your gift: <b>any MacBook you want</b> — your call.</div>
-      <div class="pickhint" id="pickHint">👆 Tap the one you want</div>
+      <div class="sub" id="subLine">Tap the one you want</div>
       <div class="lineup" id="lineup"></div>
       <a class="golink" id="goLink">See it on Apple →</a>
       <div class="foot2">With all my love — Dad ❤️</div>
@@ -135,10 +134,8 @@
   var FUN = ["#ff6b8b","#4ecdc4","#ffd93d","#a66cff","#ff8e3c","#5ad1ff","#9be86a","#ff5a5a"];
 
   var PICKS = [
-    {name:"MacBook Air", sz:'13"', color:"silver",  url:"https://www.apple.com/macbook-air/"},
-    {name:"MacBook Air", sz:'15"', color:"star",    url:"https://www.apple.com/macbook-air/"},
-    {name:"MacBook Pro", sz:'14"', color:"gray",    url:"https://www.apple.com/macbook-pro/"},
-    {name:"MacBook Pro", sz:'16"', color:"midnight",url:"https://www.apple.com/macbook-pro/"}
+    {name:"MacBook Air", color:"silver",   url:"https://www.apple.com/macbook-air/"},
+    {name:"MacBook Pro", color:"midnight", url:"https://www.apple.com/macbook-pro/liquid-retina-xdr-display/"}
   ];
 
   /* ---------- WARP animation ---------- */
@@ -147,16 +144,18 @@
   window.addEventListener("resize", function(){ if(scenes.warp.classList.contains("on")) resize(); });
 
   var stars=[], chips=[], warpRAF=null, warpStart=0, flashEl=$("#flash"), capEl=$("#cap"), siteSeq=0;
-  // curated order so each site reads clearly, one at a time, head-on
+  // curated order so each site reads clearly, one at a time, head-on. Enough unique
+  // entries that none repeats before apple.com arrives.
   var SITES=[
     {t:"getjoy.com",c:"#ff8e3c"},{t:"google.com",c:"#4285F4"},{t:"youtube.com",c:"#FF0000"},
-    {t:"spotify.com",c:"#1DB954"},{t:"netflix.com",c:"#E50914"},{t:"pinterest.com",c:"#E60023"},
-    {t:"wikipedia.org",c:"#9aa6c0"},{t:"instagram.com",c:"#E1306C"},{t:"nasa.gov",c:"#5b86ff"}
+    {t:"spotify.com",c:"#1DB954"},{t:"netflix.com",c:"#E50914"},{t:"instagram.com",c:"#E1306C"},
+    {t:"tiktok.com",c:"#69C9D0"},{t:"pinterest.com",c:"#E60023"},{t:"reddit.com",c:"#FF4500"},
+    {t:"wikipedia.org",c:"#9aa6c0"},{t:"nasa.gov",c:"#5b86ff"},{t:"amazon.com",c:"#FF9900"}
   ];
   var CAPS=["Leaving getjoy.com…","Cruising through the internet…","Surfing past a few sites…","Through the cloud…","Almost there…","Arriving…"];
 
   function seedStar(){ var a=Math.random()*Math.PI*2, r=Math.random(); return {x:Math.cos(a)*r*W, y:Math.sin(a)*r*H, z:Math.random()*1+.1, px:0,py:0,pz:0}; }
-  function nextChip(){ var s=SITES[siteSeq%SITES.length]; siteSeq++;
+  function nextChip(){ if(siteSeq>=SITES.length) return null; var s=SITES[siteSeq]; siteSeq++;
     return {t:s.t,c:s.c,apple:false,x:(Math.random()*2-1)*W*0.09,y:(Math.random()*2-1)*H*0.09,z:1.0}; }
   function startWarp(){
     resize(); stars=[]; chips=[]; siteSeq=0;
@@ -170,6 +169,8 @@
   }
   var appleFired=false, done=false;
   function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+  // Apple logo silhouette (24x24 viewBox) — drawn as a path so it shows on every device
+  var APPLE=new Path2D("M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701");
   function loop(now){
     var t=(now-warpStart)/1000;
     var starSpeed = 0.006 + Math.min(0.012, t*0.0011);      // gentle cruise, not a blur
@@ -188,18 +189,28 @@
       if(c.z<=0.06){
         if(c.apple){ c.z=0.06; }
         else if(appleFired){ c.z=3; }            // retire regular signs once apple.com arrives
-        else { var nc=nextChip(); c.t=nc.t;c.c=nc.c;c.x=nc.x;c.y=nc.y;c.z=1; }
+        else { var nc=nextChip(); if(nc){ c.t=nc.t;c.c=nc.c;c.x=nc.x;c.y=nc.y;c.z=1; } else { c.z=3; } }
       }
       var zx=CX+c.x/c.z, zy=CY+c.y/c.z, fs=Math.min(94,(c.apple?30:22)/c.z);
       var al2=Math.max(0,Math.min(1,(1-c.z)*2.2)) * (c.z<0.14?Math.max(0,c.z/0.14):1);
       if(al2<=0.01) continue;
       ctx.save(); ctx.globalAlpha=al2; ctx.font="800 "+fs+"px -apple-system,Segoe UI,Arial";
-      var label=(c.apple?"🍎 ":"")+c.t, tw=ctx.measureText(label).width, pad=fs*0.5, h=fs*1.55;
-      ctx.fillStyle=c.apple?"rgba(255,255,255,.97)":"rgba(14,18,34,.82)";
-      roundRect(ctx, zx-tw/2-pad, zy-h/2, tw+pad*2, h, fs*0.42); ctx.fill();
-      ctx.lineWidth=Math.max(1.5,fs*0.045); ctx.strokeStyle=c.apple?"rgba(0,0,0,.12)":c.c; ctx.stroke();
-      ctx.fillStyle=c.apple?"#111":"#fff"; ctx.textAlign="center"; ctx.textBaseline="middle";
-      ctx.fillText(label, zx, zy); ctx.restore();
+      ctx.textBaseline="middle"; var pad=fs*0.5, h=fs*1.55;
+      if(c.apple){
+        var txt="apple.com", tw=ctx.measureText(txt).width, lw=fs*0.92, gap=fs*0.32, cw=lw+gap+tw;
+        ctx.fillStyle="rgba(255,255,255,.97)";
+        roundRect(ctx, zx-cw/2-pad, zy-h/2, cw+pad*2, h, fs*0.42); ctx.fill();
+        ctx.lineWidth=Math.max(1.5,fs*0.045); ctx.strokeStyle="rgba(0,0,0,.12)"; ctx.stroke();
+        ctx.save(); ctx.translate(zx-cw/2, zy-lw/2); ctx.scale(lw/24, lw/24); ctx.fillStyle="#111"; ctx.fill(APPLE); ctx.restore();
+        ctx.fillStyle="#111"; ctx.textAlign="left"; ctx.fillText(txt, zx-cw/2+lw+gap, zy);
+      } else {
+        var w2=ctx.measureText(c.t).width;
+        ctx.fillStyle="rgba(14,18,34,.82)";
+        roundRect(ctx, zx-w2/2-pad, zy-h/2, w2+pad*2, h, fs*0.42); ctx.fill();
+        ctx.lineWidth=Math.max(1.5,fs*0.045); ctx.strokeStyle=c.c; ctx.stroke();
+        ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.fillText(c.t, zx, zy);
+      }
+      ctx.restore();
     }
     // caption (slow, readable pacing)
     capEl.textContent = CAPS[Math.min(CAPS.length-1, Math.floor(t/1.9))];
@@ -228,7 +239,7 @@
     PICKS.forEach(function(p,idx){
       var card=document.createElement("div"); card.className="mbcard";
       card.style.setProperty("--r",((Math.random()*60-30))+"deg");
-      card.innerHTML = MB[p.color] + '<div class="mbname">'+p.name+'</div><div class="mbsz">'+p.sz+'</div>';
+      card.innerHTML = MB[p.color] + '<div class="mbname">'+p.name+'</div>';
       card.addEventListener("click", function(){ choose(p, card); });
       lu.appendChild(card);
       setTimeout(function(){ card.classList.add("in"); }, 260 + idx*160);
@@ -247,10 +258,9 @@
   function choose(p, card){
     document.querySelectorAll(".mbcard").forEach(function(c){ c.classList.remove("sel"); c.classList.add("dim"); });
     card.classList.remove("dim"); card.classList.add("sel");
-    $("#pickHint").style.visibility="hidden";
-    $("#subLine").innerHTML = "The <b>"+p.name+" "+p.sz+"</b> it is. 🎉 Consider it done.";
+    $("#subLine").innerHTML = "The <b>"+p.name+"</b> it is. 🎉 Consider it done.";
     var gl=$("#goLink"); gl.href=p.url; gl.target="_blank"; gl.rel="noopener";
-    gl.textContent="See the "+p.name+" "+p.sz+" on Apple →"; gl.classList.add("show");
+    gl.textContent="See the "+p.name+" on Apple →"; gl.classList.add("show");
     $("#backLink").classList.add("show");
     burst(160);
     chosen=true;
@@ -286,7 +296,7 @@
   $("#skipBtn").addEventListener("click", function(){ cancelAnimationFrame(warpRAF); enterReveal(); });
   $("#replayBtn").addEventListener("click", function(){
     chosen=false; builtReveal=false; $("#flurry").innerHTML=""; $("#lineup").innerHTML="";
-    $("#pickHint").style.visibility="visible"; $("#subLine").innerHTML="Your gift: <b>any MacBook you want</b> — your call.";
+    $("#subLine").innerHTML="Tap the one you want";
     var gl=$("#goLink"); gl.classList.remove("show"); $("#backLink").classList.remove("show");
     show("start");
   });
