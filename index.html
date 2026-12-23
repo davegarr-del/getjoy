@@ -297,9 +297,9 @@ label.lbl input.myname{margin-left:8px;width:auto}
 .stat span{font-size:13px;color:var(--joy-ink-2)}
 .foot{margin-top:36px;color:var(--joy-ink-2);font-size:13px;display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--joy-border);padding-top:16px}
 .foot button{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font-size:13px}
-#sparkLink{margin-left:auto;text-decoration:none;font-size:14px;line-height:1;opacity:.4;animation:sparkTwinkle 3.4s ease-in-out infinite;transition:opacity .2s,transform .2s}
-#sparkLink:hover{opacity:1;transform:scale(1.25)}
-@keyframes sparkTwinkle{0%,100%{opacity:.28}50%{opacity:.75}}
+#sparkLink{margin-left:auto;text-decoration:none;font-size:20px;line-height:1;transform-origin:center;filter:drop-shadow(0 0 7px rgba(255,170,50,.9));animation:sparkTwinkle 2.1s ease-in-out infinite;transition:transform .2s}
+#sparkLink:hover{animation-play-state:paused;transform:scale(1.4);filter:drop-shadow(0 0 12px rgba(255,170,50,1))}
+@keyframes sparkTwinkle{0%,100%{opacity:.72;transform:scale(1)}50%{opacity:1;transform:scale(1.2)}}
 .sheet.form{align-items:center}
 .sheet.form .box{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;gap:8px}
 .sheet.form h3{margin:0 0 4px;font-size:20px;font-family:var(--font-display)}
