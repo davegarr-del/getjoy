@@ -12,7 +12,7 @@
   .scene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;opacity:0;pointer-events:none;transition:opacity .7s ease}
   .scene.on{opacity:1;pointer-events:auto}
 
-  /* ---------- START (mock GetJoy footer) ---------- */
+  /* ---------- START ---------- */
   #start{background:radial-gradient(1200px 820px at 50% 24%,#15224a,#05060e 72%)}
   .startcard{padding:24px;transform:translateY(-26px)}
   .gift{font-size:76px;cursor:pointer;display:inline-block;animation:bob 2.3s ease-in-out infinite;filter:drop-shadow(0 14px 34px rgba(255,120,120,.45))}
@@ -21,18 +21,20 @@
   .startcard p{color:#9fb0dd;font-size:16px;margin-bottom:26px}
   .btn{border:0;border-radius:999px;padding:15px 32px;font-size:17px;font-weight:700;cursor:pointer;color:#fff;background:linear-gradient(135deg,#ff6b8b,#ff8e3c);box-shadow:0 14px 36px rgba(255,120,120,.45);transition:transform .15s}
   .btn:hover{transform:translateY(-2px) scale(1.03)}
-  .mockfoot{position:absolute;left:0;right:0;bottom:0;padding:16px 20px;background:#0a1020;border-top:1px solid #1b2b4a;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:#5f6f9e}
-  .mockfoot a{color:#5f6f9e;text-decoration:none}
-  .secret{cursor:pointer;color:#ffd36e;font-weight:700;animation:tw 1.8s infinite}
-  @keyframes tw{50%{color:#fff;text-shadow:0 0 14px #ffd36e}}
-  .tag{position:absolute;top:18px;left:0;right:0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#43507e}
 
-  /* ---------- WARP ---------- */
-  #warp{background:#02030a}
-  #warpcv{position:absolute;inset:0;width:100%;height:100%}
-  .cap{position:absolute;bottom:42px;left:0;right:0;font-size:clamp(15px,3.6vw,20px);font-weight:600;color:#cfe0ff;text-shadow:0 2px 20px #0a1740}
-  #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-  .skip{position:absolute;top:16px;right:18px;font-size:13px;color:#7f8cc0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:7px 14px;cursor:pointer}
+  /* ---------- GIFTS build-up ---------- */
+  #gifts{background:#0c1328;transition:background .6s ease;cursor:pointer}
+  .giftstage{position:relative;z-index:2;padding:20px;max-width:760px;transition:opacity .35s ease}
+  .gtitle{font-size:clamp(28px,6vw,52px);font-weight:850;letter-spacing:-.02em;line-height:1.05}
+  .gsub{font-size:clamp(15px,3.6vw,19px);color:#c6d2ee;margin:10px 0 24px;font-weight:600}
+  .ggrid{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+  .gcard{width:150px;border-radius:18px;padding:20px 12px 16px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14);opacity:0;transform:translateY(22px) scale(.7);transition:opacity .35s ease,transform .4s cubic-bezier(.2,1.3,.4,1)}
+  .gcard.in{opacity:1;transform:none}
+  .ge{font-size:56px;line-height:1}
+  .gn{margin-top:10px;font-size:15px;font-weight:700;color:#fff}
+  .skip{position:absolute;top:16px;right:18px;font-size:13px;color:#aeb9dd;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;cursor:pointer;z-index:5}
+  .gtap{position:absolute;bottom:34px;left:0;right:0;font-size:13px;color:#8595c0;font-weight:600;letter-spacing:.03em;animation:tappulse 1.8s ease-in-out infinite;pointer-events:none}
+  @keyframes tappulse{50%{opacity:.4}}
 
   /* ---------- REVEAL ---------- */
   #reveal{background:radial-gradient(1200px 900px at 50% 18%,#eef2f8,#dfe6f1 60%,#cfd8e8);color:#0b1020}
@@ -41,14 +43,12 @@
   .revealwrap{position:relative;z-index:3;padding:20px;max-width:900px}
   .hi{font-size:clamp(28px,6vw,52px);font-weight:850;letter-spacing:-.025em;background:linear-gradient(120deg,#ff5a8a,#ff8e3c 60%,#ffb03a);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.05}
   .sub{font-size:clamp(15px,3.6vw,19px);color:#44506a;margin:12px 0 6px;font-weight:500}
-  .pickhint{font-size:14px;color:#8a93a8;margin-bottom:14px;font-weight:600;letter-spacing:.02em}
   .lineup{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:6px 0 18px}
   .mbcard{width:190px;border-radius:20px;padding:16px 14px 14px;background:rgba(255,255,255,.72);border:2px solid rgba(255,255,255,.9);box-shadow:0 14px 30px rgba(40,60,110,.14);cursor:pointer;transition:transform .25s ease,box-shadow .25s,border-color .25s,opacity .3s;opacity:0;transform:translateY(24px) scale(.6) rotate(var(--r,0deg))}
   .mbcard.in{opacity:1;transform:none}
   .mbcard:hover{transform:translateY(-8px) scale(1.04)}
   .mbcard svg{width:150px;height:auto;display:block;margin:0 auto 10px;filter:drop-shadow(0 8px 12px rgba(30,45,90,.18))}
   .mbname{font-weight:800;font-size:16px}
-  .mbsz{font-size:12px;color:#7a86a0;font-weight:600;margin-top:2px}
   .mbcard.sel{border-color:#ff7a3c;box-shadow:0 18px 40px rgba(255,120,60,.3);transform:translateY(-10px) scale(1.07)}
   .mbcard.dim{opacity:.38;filter:grayscale(.3)}
   .golink{display:none;align-items:center;gap:10px;margin:6px auto 0;border:0;border-radius:999px;padding:16px 30px;font-size:17px;font-weight:800;cursor:pointer;color:#fff;background:linear-gradient(135deg,#0b1020,#2a3350);box-shadow:0 14px 34px rgba(20,30,60,.3);text-decoration:none;transition:transform .15s}
@@ -61,7 +61,7 @@
   .foot2{margin-top:20px;font-size:14px;color:#7a8299;z-index:3}
   .replay{position:absolute;top:16px;right:18px;z-index:5;font-size:13px;background:rgba(255,255,255,.7);border:1px solid rgba(0,0,0,.08);border-radius:999px;padding:7px 14px;cursor:pointer;color:#4a5578}
   #confetti{position:absolute;inset:0;pointer-events:none;z-index:4}
-  @media(max-width:520px){.mbcard{width:150px}.mbcard svg{width:120px}.lineup{gap:12px}}
+  @media(max-width:520px){.mbcard{width:150px}.mbcard svg{width:120px}.lineup{gap:12px}.gcard{width:128px}.ge{font-size:46px}}
 </style>
 </head>
 <body>
@@ -77,12 +77,15 @@
     </div>
   </section>
 
-  <!-- WARP -->
-  <section class="scene" id="warp">
-    <canvas id="warpcv"></canvas>
-    <div class="cap" id="cap">Leaving getjoy.com…</div>
+  <!-- GIFTS build-up -->
+  <section class="scene" id="gifts">
+    <div class="giftstage" id="giftStage">
+      <div class="gtitle" id="gTitle"></div>
+      <div class="gsub" id="gSub"></div>
+      <div class="ggrid" id="gGrid"></div>
+    </div>
+    <div class="gtap" id="gTap">tap to continue</div>
     <div class="skip" id="skipBtn">skip ⏭</div>
-    <div id="flash"></div>
   </section>
 
   <!-- REVEAL -->
@@ -106,12 +109,11 @@
 (function(){
   "use strict";
   var $ = function(s){return document.querySelector(s);};
-  var scenes = {start:$("#start"), warp:$("#warp"), reveal:$("#reveal")};
+  var scenes = {start:$("#start"), gifts:$("#gifts"), reveal:$("#reveal")};
   function show(name){ for(var k in scenes){ scenes[k].classList.toggle("on", k===name); } }
 
   /* ---------- MacBook SVG ---------- */
-  function mb(body, deck, screen){
-    screen = screen || "linear-gradient";
+  function mb(body, deck){
     return '<svg viewBox="0 0 170 116" xmlns="http://www.w3.org/2000/svg">'
       + '<defs><linearGradient id="sg'+body.replace(/[^a-z0-9]/gi,"")+'" x1="0" y1="0" x2="1" y2="1">'
       + '<stop offset="0" stop-color="#2b3550"/><stop offset=".5" stop-color="#121829"/><stop offset="1" stop-color="#05070f"/></linearGradient></defs>'
@@ -123,14 +125,12 @@
       + '<circle cx="85" cy="47" r="12" fill="rgba(255,255,255,.08)"/>'
       + '</svg>';
   }
-  // realistic-ish finishes
   var MB = {
     silver:  mb("#e6e7ea","#c7c9ce"),
     gray:    mb("#7f8286","#63666b"),
     midnight:mb("#2f3a4c","#222a38"),
     star:    mb("#efe6d6","#d8ccb6")
   };
-  // fun colors for the flurry
   var FUN = ["#ff6b8b","#4ecdc4","#ffd93d","#a66cff","#ff8e3c","#5ad1ff","#9be86a","#ff5a5a"];
 
   var PICKS = [
@@ -138,104 +138,54 @@
     {name:"MacBook Pro", color:"midnight", url:"https://www.apple.com/macbook-pro/liquid-retina-xdr-display/"}
   ];
 
-  /* ---------- WARP animation ---------- */
-  var cv = $("#warpcv"), ctx = cv.getContext("2d"), W,H,CX,CY,dpr;
-  function resize(){ dpr=Math.min(2,window.devicePixelRatio||1); W=cv.clientWidth; H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); CX=W/2; CY=H/2; }
-  window.addEventListener("resize", function(){ if(scenes.warp.classList.contains("on")) resize(); });
-
-  var stars=[], chips=[], warpRAF=null, warpStart=0, flashEl=$("#flash"), capEl=$("#cap"), siteSeq=0;
-  // curated order so each site reads clearly, one at a time, head-on. Enough unique
-  // entries that none repeats before apple.com arrives.
-  var SITES=[
-    {t:"getjoy.com",c:"#ff8e3c"},{t:"google.com",c:"#4285F4"},{t:"youtube.com",c:"#FF0000"},
-    {t:"spotify.com",c:"#1DB954"},{t:"netflix.com",c:"#E50914"},{t:"instagram.com",c:"#E1306C"},
-    {t:"tiktok.com",c:"#69C9D0"},{t:"pinterest.com",c:"#E60023"},{t:"reddit.com",c:"#FF4500"},
-    {t:"wikipedia.org",c:"#9aa6c0"},{t:"nasa.gov",c:"#5b86ff"},{t:"amazon.com",c:"#FF9900"}
+  /* ---------- GIFTS build-up sequence ---------- */
+  var STAGES=[
+    {title:"Bad Gift Ideas", sub:"Hard pass. 🙅", accent:"#ff6b6b", bg:"#2a0f14",
+     items:[{e:"🍰",n:"Fruitcake"},{e:"👖",n:"Khaki slacks"},{e:"🩲",n:"Underwear"},{e:"🧦",n:"Wool socks"}]},
+    {title:"Decent Gift Ideas", sub:"Okay, getting warmer… 🙂", accent:"#ffc24b", bg:"#2a2410",
+     items:[{e:"🎮",n:"PlayStation 5"},{e:"🎧",n:"AirPods"},{e:"👟",n:"New sneakers"},{e:"🎫",n:"Concert tickets"}]},
+    {title:"A Great Gift Idea", sub:"Oh. Oh, this is the one. 🤩", accent:"#36e08a", bg:"#0c2a1a",
+     items:[{e:"🥁",n:"Drumroll…"}]}
   ];
-  var CAPS=["Leaving getjoy.com…","Cruising through the internet…","Surfing past a few sites…","Through the cloud…","Almost there…","Arriving…"];
-
-  function seedStar(){ var a=Math.random()*Math.PI*2, r=Math.random(); return {x:Math.cos(a)*r*W, y:Math.sin(a)*r*H, z:Math.random()*1+.1, px:0,py:0,pz:0}; }
-  function nextChip(){ if(siteSeq>=SITES.length) return null; var s=SITES[siteSeq]; siteSeq++;
-    return {t:s.t,c:s.c,apple:false,x:(Math.random()*2-1)*W*0.09,y:(Math.random()*2-1)*H*0.09,z:1.0}; }
-  function startWarp(){
-    resize(); stars=[]; chips=[]; siteSeq=0;
-    for(var i=0;i<210;i++){ var st=seedStar(); st.z=Math.random()*1+.1; stars.push(st); }
-    // three signposts staggered along the tunnel so one is always readable near center
-    var a=nextChip(); a.z=0.85; chips.push(a);
-    var b=nextChip(); b.z=0.52; chips.push(b);
-    var c=nextChip(); c.z=0.26; chips.push(c);
-    warpStart=performance.now(); flashEl.style.opacity=0; appleFired=false; done=false;
-    cancelAnimationFrame(warpRAF); loop(warpStart);
+  var stageIdx=0, stageTimer=null, advancing=false;
+  function clearStageTimer(){ if(stageTimer){ clearTimeout(stageTimer); stageTimer=null; } }
+  function startGifts(){ clearStageTimer(); stageIdx=0; advancing=false; show("gifts"); runStage(0); }
+  function runStage(i){
+    clearStageTimer();
+    if(i>=STAGES.length){ enterReveal(); return; }
+    stageIdx=i; advancing=false; var s=STAGES[i];
+    var st=$("#giftStage"); st.style.opacity=0;
+    setTimeout(function(){
+      if(!scenes.gifts.classList.contains("on")) return;   // left the sequence (skip/replay)
+      $("#gifts").style.background=s.bg;
+      var ttl=$("#gTitle"); ttl.textContent=s.title; ttl.style.color=s.accent;
+      $("#gSub").textContent=s.sub;
+      var grid=$("#gGrid"); grid.innerHTML="";
+      s.items.forEach(function(it,idx){
+        var c=document.createElement("div"); c.className="gcard"; c.style.borderColor=s.accent;
+        c.innerHTML='<div class="ge">'+it.e+'</div><div class="gn">'+it.n+'</div>';
+        grid.appendChild(c);
+        setTimeout(function(){ c.classList.add("in"); }, 180+idx*130);
+      });
+      st.style.opacity=1;
+      var dur = (i===STAGES.length-1) ? 2000 : 3600;
+      stageTimer=setTimeout(function(){ runStage(i+1); }, dur);
+    }, i===0?40:340);
   }
-  var appleFired=false, done=false;
-  function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
-  // Apple logo silhouette (24x24 viewBox) — drawn as a path so it shows on every device
-  var APPLE=new Path2D("M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701");
-  function loop(now){
-    var t=(now-warpStart)/1000;
-    var starSpeed = 0.006 + Math.min(0.012, t*0.0011);      // gentle cruise, not a blur
-    var chipSpeed = 0.0038 + Math.min(0.0016, t*0.00020);   // slow enough to read every sign
-    ctx.fillStyle="rgba(2,3,10,0.30)"; ctx.fillRect(0,0,W,H);
-    // stars
-    for(var i=0;i<stars.length;i++){ var s=stars[i];
-      s.pz=s.z; s.z-=starSpeed; if(s.z<=0.02){ var ns=seedStar(); s.x=ns.x;s.y=ns.y;s.z=1;s.pz=1; }
-      var sx=CX+s.x/s.z, sy=CY+s.y/s.z, px=CX+s.x/s.pz, py=CY+s.y/s.pz;
-      var al=Math.min(.85,(1-s.z)); ctx.strokeStyle="rgba(150,190,255,"+al+")"; ctx.lineWidth=Math.max(.5,(1-s.z)*2);
-      ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(sx,sy); ctx.stroke();
-    }
-    // chips = website signposts floating head-on toward you, big and legible
-    for(var k=0;k<chips.length;k++){ var c=chips[k];
-      c.z-=chipSpeed;
-      if(c.z<=0.06){
-        if(c.apple){ c.z=0.06; }
-        else if(appleFired){ c.z=3; }            // retire regular signs once apple.com arrives
-        else { var nc=nextChip(); if(nc){ c.t=nc.t;c.c=nc.c;c.x=nc.x;c.y=nc.y;c.z=1; } else { c.z=3; } }
-      }
-      if(appleFired && !c.apple) continue;   // once apple.com is shown, no other URLs appear
-      var zx=CX+c.x/c.z, zy=CY+c.y/c.z, fs=Math.min(94,(c.apple?30:22)/c.z);
-      var al2=Math.max(0,Math.min(1,(1-c.z)*2.2)) * (c.z<0.14?Math.max(0,c.z/0.14):1);
-      if(al2<=0.01) continue;
-      ctx.save(); ctx.globalAlpha=al2; ctx.font="800 "+fs+"px -apple-system,Segoe UI,Arial";
-      ctx.textBaseline="middle"; var pad=fs*0.5, h=fs*1.55;
-      if(c.apple){
-        var txt="apple.com", tw=ctx.measureText(txt).width, lw=fs*0.92, gap=fs*0.32, cw=lw+gap+tw;
-        ctx.fillStyle="rgba(255,255,255,.97)";
-        roundRect(ctx, zx-cw/2-pad, zy-h/2, cw+pad*2, h, fs*0.42); ctx.fill();
-        ctx.lineWidth=Math.max(1.5,fs*0.045); ctx.strokeStyle="rgba(0,0,0,.12)"; ctx.stroke();
-        ctx.save(); ctx.translate(zx-cw/2, zy-lw/2); ctx.scale(lw/24, lw/24); ctx.fillStyle="#111"; ctx.fill(APPLE); ctx.restore();
-        ctx.fillStyle="#111"; ctx.textAlign="left"; ctx.fillText(txt, zx-cw/2+lw+gap, zy);
-      } else {
-        var w2=ctx.measureText(c.t).width;
-        ctx.fillStyle="rgba(14,18,34,.82)";
-        roundRect(ctx, zx-w2/2-pad, zy-h/2, w2+pad*2, h, fs*0.42); ctx.fill();
-        ctx.lineWidth=Math.max(1.5,fs*0.045); ctx.strokeStyle=c.c; ctx.stroke();
-        ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.fillText(c.t, zx, zy);
-      }
-      ctx.restore();
-    }
-    // caption (slow, readable pacing)
-    capEl.textContent = CAPS[Math.min(CAPS.length-1, Math.floor(t/1.9))];
-    // bring in the apple.com destination head-on, let it grow big, then flash onto our page
-    if(t>7.4 && !appleFired){ appleFired=true; chips.push({t:"apple.com",c:"#111",apple:true,x:0,y:0,z:1.0}); }
-    if(t>10.6 && !done){ done=true; flashEl.style.transition="opacity .9s"; flashEl.style.opacity=1; setTimeout(enterReveal, 900); }
-    warpRAF=requestAnimationFrame(loop);
-  }
+  function advanceGifts(){ if(advancing) return; advancing=true; clearStageTimer(); runStage(stageIdx+1); }
 
   /* ---------- REVEAL ---------- */
   var builtReveal=false;
   function buildReveal(){
     if(builtReveal) return; builtReveal=true;
-    // background flurry
     var fl=$("#flurry"); var finishes=[MB.silver,MB.gray,MB.midnight,MB.star];
     for(var i=0;i<16;i++){
       var d=document.createElement("div"); d.className="fl";
       var pick = Math.random()<0.5 ? finishes[(Math.random()*finishes.length)|0] : mb(FUN[(Math.random()*FUN.length)|0], "rgba(0,0,0,.2)");
       d.innerHTML=pick; d.style.left=(Math.random()*100)+"%"; d.style.top=(Math.random()*100)+"%";
       d.style.width=(44+Math.random()*60)+"px"; d.style.opacity=(0.18+Math.random()*0.4);
-      fl.appendChild(d);
-      floatEl(d);
+      fl.appendChild(d); floatEl(d);
     }
-    // pickable lineup
     var lu=$("#lineup");
     PICKS.forEach(function(p,idx){
       var card=document.createElement("div"); card.className="mbcard";
@@ -247,7 +197,6 @@
     });
   }
   function floatEl(d){
-    var x0=parseFloat(d.style.left), y0=parseFloat(d.style.top);
     var t0=performance.now()+Math.random()*2000, sp=0.00015+Math.random()*0.0003, amp=6+Math.random()*10, rot=Math.random()*40-20;
     (function anim(now){
       var e=(now-t0)*sp;
@@ -255,16 +204,14 @@
       if(scenes.reveal.classList.contains("on")) requestAnimationFrame(anim);
     })(performance.now());
   }
-  var chosen=false;
   function choose(p, card){
     // take her straight to the Apple page in the same window; the Back button returns to these choices
     try{ sessionStorage.setItem("giftAtChoices","1"); }catch(e){}
     window.location.href = p.url;
   }
   function enterReveal(){
+    clearStageTimer();
     show("reveal"); buildReveal(); burst(220);
-    // reset warp flash for next replay
-    setTimeout(function(){ cancelAnimationFrame(warpRAF); }, 50);
   }
 
   /* ---------- Confetti ---------- */
@@ -286,12 +233,13 @@
   }
 
   /* ---------- Flow control ---------- */
-  function launch(){ show("warp"); setTimeout(startWarp, 60); }
+  function launch(){ startGifts(); }
   $("#goBtn").addEventListener("click", launch);
   $("#giftIcon").addEventListener("click", launch);
-  $("#skipBtn").addEventListener("click", function(){ cancelAnimationFrame(warpRAF); enterReveal(); });
+  $("#gifts").addEventListener("click", advanceGifts);
+  $("#skipBtn").addEventListener("click", function(e){ e.stopPropagation(); enterReveal(); });
   $("#replayBtn").addEventListener("click", function(){
-    chosen=false; builtReveal=false; $("#flurry").innerHTML=""; $("#lineup").innerHTML="";
+    clearStageTimer(); builtReveal=false; $("#flurry").innerHTML=""; $("#lineup").innerHTML="";
     $("#subLine").innerHTML="Tap the one you want";
     var gl=$("#goLink"); gl.classList.remove("show"); $("#backLink").classList.remove("show");
     try{ sessionStorage.removeItem("giftAtChoices"); }catch(e){}
@@ -299,7 +247,7 @@
   });
   // If she hit Back from Apple (and the page fully reloaded), drop her straight at the choices
   try{ if(sessionStorage.getItem("giftAtChoices")==="1"){ show("reveal"); buildReveal(); } }catch(e){}
-  resize(); csize();
+  csize();
 })();
 </script>
 </body>
