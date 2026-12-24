@@ -23,18 +23,19 @@
   .btn:hover{transform:translateY(-2px) scale(1.03)}
 
   /* ---------- GIFTS build-up ---------- */
-  #gifts{background:#0c1328;transition:background .6s ease;cursor:pointer}
+  #gifts{background:#0c1328;transition:background .6s ease}
   .giftstage{position:relative;z-index:2;padding:20px;max-width:760px;transition:opacity .35s ease}
   .gtitle{font-size:clamp(28px,6vw,52px);font-weight:850;letter-spacing:-.02em;line-height:1.05}
   .gsub{font-size:clamp(15px,3.6vw,19px);color:#c6d2ee;margin:10px 0 24px;font-weight:600}
   .ggrid{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
   .gcard{width:150px;border-radius:18px;padding:20px 12px 16px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14);opacity:0;transform:translateY(22px) scale(.7);transition:opacity .35s ease,transform .4s cubic-bezier(.2,1.3,.4,1)}
   .gcard.in{opacity:1;transform:none}
-  .ge{font-size:56px;line-height:1}
+  .ge{font-size:56px;line-height:1;height:60px;display:flex;align-items:center;justify-content:center}
   .gn{margin-top:10px;font-size:15px;font-weight:700;color:#fff}
+  .gbtn{margin-top:30px;border:2px solid currentColor;background:rgba(255,255,255,.05);border-radius:999px;padding:14px 30px;font-size:16px;font-weight:800;cursor:pointer;opacity:0;transform:translateY(8px);transition:opacity .35s ease,transform .35s ease,background .15s}
+  .gbtn.in{opacity:1;transform:none}
+  .gbtn:hover{background:rgba(255,255,255,.12);transform:translateY(-2px) scale(1.03)}
   .skip{position:absolute;top:16px;right:18px;font-size:13px;color:#aeb9dd;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;cursor:pointer;z-index:5}
-  .gtap{position:absolute;bottom:34px;left:0;right:0;font-size:13px;color:#8595c0;font-weight:600;letter-spacing:.03em;animation:tappulse 1.8s ease-in-out infinite;pointer-events:none}
-  @keyframes tappulse{50%{opacity:.4}}
 
   /* ---------- REVEAL ---------- */
   #reveal{background:radial-gradient(1200px 900px at 50% 18%,#eef2f8,#dfe6f1 60%,#cfd8e8);color:#0b1020}
@@ -83,8 +84,8 @@
       <div class="gtitle" id="gTitle"></div>
       <div class="gsub" id="gSub"></div>
       <div class="ggrid" id="gGrid"></div>
+      <button class="gbtn" id="gBtn"></button>
     </div>
-    <div class="gtap" id="gTap">tap to continue</div>
     <div class="skip" id="skipBtn">skip ⏭</div>
   </section>
 
@@ -138,23 +139,25 @@
     {name:"MacBook Pro", color:"midnight", url:"https://www.apple.com/macbook-pro/liquid-retina-xdr-display/"}
   ];
 
-  /* ---------- GIFTS build-up sequence ---------- */
+  // little khaki-trousers drawing (no good emoji exists for khakis — 👖 reads as blue jeans)
+  var KHAKI='<svg viewBox="0 0 52 60" width="50" height="56"><rect x="12" y="2" width="28" height="7" rx="2.5" fill="#c3a86a"/><path d="M12 9 H40 L38 58 H29 L26 24 L23 58 H14 Z" fill="#d8c48d" stroke="#b89a5e" stroke-width="1.2"/><line x1="26" y1="10" x2="26" y2="22" stroke="#b89a5e" stroke-width="1"/><circle cx="26" cy="12" r="1.3" fill="#b89a5e"/></svg>';
+
+  /* ---------- GIFTS build-up sequence (button-driven) ---------- */
   var STAGES=[
-    {title:"Bad Gift Ideas", sub:"Hard pass. 🙅", accent:"#ff6b6b", bg:"#2a0f14",
-     items:[{e:"🍰",n:"Fruitcake"},{e:"👖",n:"Khaki slacks"},{e:"🩲",n:"Underwear"},{e:"🧦",n:"Wool socks"}]},
-    {title:"Decent Gift Ideas", sub:"Okay, getting warmer… 🙂", accent:"#ffc24b", bg:"#2a2410",
+    {title:"Bad Gift Ideas", sub:"Hard pass. 🙅", accent:"#ff6b6b", bg:"#2a0f14", btn:"See Decent Gift Ideas →",
+     items:[{e:"🍰",n:"Fruitcake"},{e:KHAKI,n:"Khaki slacks"},{e:"🩲",n:"Underwear"},{e:"🧦",n:"Wool socks"}]},
+    {title:"Decent Gift Ideas", sub:"Okay, getting warmer… 🙂", accent:"#ffc24b", bg:"#2a2410", btn:"See A Great Gift Idea →",
      items:[{e:"🎮",n:"PlayStation 5"},{e:"🎧",n:"AirPods"},{e:"👟",n:"New sneakers"},{e:"🎫",n:"Concert tickets"}]},
-    {title:"A Great Gift Idea", sub:"Oh. Oh, this is the one. 🤩", accent:"#36e08a", bg:"#0c2a1a",
+    {title:"A Great Gift Idea", sub:"Oh. Oh, this is the one. 🤩", accent:"#36e08a", bg:"#0c2a1a", btn:"Show me my gift! 🥁",
      items:[{e:"🥁",n:"Drumroll…"}]}
   ];
-  var stageIdx=0, stageTimer=null, advancing=false;
-  function clearStageTimer(){ if(stageTimer){ clearTimeout(stageTimer); stageTimer=null; } }
-  function startGifts(){ clearStageTimer(); stageIdx=0; advancing=false; show("gifts"); runStage(0); }
+  var stageIdx=0;
+  function startGifts(){ stageIdx=0; show("gifts"); runStage(0); }
   function runStage(i){
-    clearStageTimer();
     if(i>=STAGES.length){ enterReveal(); return; }
-    stageIdx=i; advancing=false; var s=STAGES[i];
-    var st=$("#giftStage"); st.style.opacity=0;
+    stageIdx=i; var s=STAGES[i];
+    var st=$("#giftStage"), gb=$("#gBtn");
+    st.style.opacity=0; gb.classList.remove("in");
     setTimeout(function(){
       if(!scenes.gifts.classList.contains("on")) return;   // left the sequence (skip/replay)
       $("#gifts").style.background=s.bg;
@@ -167,12 +170,12 @@
         grid.appendChild(c);
         setTimeout(function(){ c.classList.add("in"); }, 180+idx*130);
       });
+      gb.textContent=s.btn; gb.style.color=s.accent;
+      gb.onclick=function(){ runStage(i+1); };
+      setTimeout(function(){ gb.classList.add("in"); }, 320+s.items.length*130);
       st.style.opacity=1;
-      var dur = (i===STAGES.length-1) ? 2000 : 3600;
-      stageTimer=setTimeout(function(){ runStage(i+1); }, dur);
     }, i===0?40:340);
   }
-  function advanceGifts(){ if(advancing) return; advancing=true; clearStageTimer(); runStage(stageIdx+1); }
 
   /* ---------- REVEAL ---------- */
   var builtReveal=false;
@@ -209,10 +212,7 @@
     try{ sessionStorage.setItem("giftAtChoices","1"); }catch(e){}
     window.location.href = p.url;
   }
-  function enterReveal(){
-    clearStageTimer();
-    show("reveal"); buildReveal(); burst(220);
-  }
+  function enterReveal(){ show("reveal"); buildReveal(); burst(220); }
 
   /* ---------- Confetti ---------- */
   var ccv=$("#confetti"), cctx=ccv.getContext("2d"), parts=[], cdpr;
@@ -236,10 +236,9 @@
   function launch(){ startGifts(); }
   $("#goBtn").addEventListener("click", launch);
   $("#giftIcon").addEventListener("click", launch);
-  $("#gifts").addEventListener("click", advanceGifts);
-  $("#skipBtn").addEventListener("click", function(e){ e.stopPropagation(); enterReveal(); });
+  $("#skipBtn").addEventListener("click", enterReveal);
   $("#replayBtn").addEventListener("click", function(){
-    clearStageTimer(); builtReveal=false; $("#flurry").innerHTML=""; $("#lineup").innerHTML="";
+    builtReveal=false; $("#flurry").innerHTML=""; $("#lineup").innerHTML="";
     $("#subLine").innerHTML="Tap the one you want";
     var gl=$("#goLink"); gl.classList.remove("show"); $("#backLink").classList.remove("show");
     try{ sessionStorage.removeItem("giftAtChoices"); }catch(e){}
