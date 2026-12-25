@@ -96,7 +96,7 @@
     <div class="replay" id="replayBtn">↻ replay</div>
     <div class="revealwrap">
       <div class="hi" id="hiLine">Merry Christmas, Lucy! 🎄</div>
-      <div class="sub" id="subLine">Tap the one you want</div>
+      <div class="sub" id="subLine">A new MacBook Air! Tap to see it</div>
       <div class="lineup" id="lineup"></div>
       <a class="golink" id="goLink">See it on Apple →</a>
       <div class="foot2">Love, Mom and Dad ❤️</div>
@@ -135,8 +135,7 @@
   var FUN = ["#ff6b8b","#4ecdc4","#ffd93d","#a66cff","#ff8e3c","#5ad1ff","#9be86a","#ff5a5a"];
 
   var PICKS = [
-    {name:"MacBook Air", color:"silver",   url:"https://www.apple.com/macbook-air/"},
-    {name:"MacBook Pro", color:"midnight", url:"https://www.apple.com/macbook-pro/liquid-retina-xdr-display/"}
+    {name:"MacBook Air", color:"silver",   url:"https://www.apple.com/macbook-air/"}
   ];
 
   // little khaki-trousers drawing (no good emoji exists for khakis — 👖 reads as blue jeans)
@@ -242,7 +241,7 @@
   $("#skipBtn").addEventListener("click", enterReveal);
   $("#replayBtn").addEventListener("click", function(){
     builtReveal=false; $("#flurry").innerHTML=""; $("#lineup").innerHTML="";
-    $("#subLine").innerHTML="Tap the one you want";
+    $("#subLine").innerHTML="A new MacBook Air! Tap to see it";
     var gl=$("#goLink"); gl.classList.remove("show"); $("#backLink").classList.remove("show");
     try{ sessionStorage.removeItem("giftAtChoices"); }catch(e){}
     show("start");
